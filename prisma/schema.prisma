@@ -1,0 +1,83 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  EMPLOYEE
+  MANAGER
+  FINANCE
+}
+
+enum ClaimStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum ClaimCategory {
+  MILEAGE
+  PARKING
+  TOLL
+  MEALS
+  LODGING
+  OTHER
+}
+
+model User {
+  id           String        @id @default(cuid())
+  name         String
+  email        String        @unique
+  role         Role          @default(EMPLOYEE)
+  claimReports ClaimReport[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model ClaimReport {
+  id          String      @id @default(cuid())
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  status      ClaimStatus @default(DRAFT)
+  totalAmount Float       @default(0.0)
+  items       ClaimItem[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model ClaimItem {
+  id            String        @id @default(cuid())
+  claimReportId String
+  claimReport   ClaimReport   @relation(fields: [claimReportId], references: [id], onDelete: Cascade)
+  category      ClaimCategory
+  title         String
+  date          DateTime
+  originName    String?
+  destName      String?
+  distanceKm    Float?
+  ratePerKm     Float?
+  isRoundTrip   Boolean?      @default(false)
+  amount        Float
+  notes         String?
+  attachments   Attachment[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model Attachment {
+  id          String    @id @default(cuid())
+  claimItemId String
+  claimItem   ClaimItem @relation(fields: [claimItemId], references: [id], onDelete: Cascade)
+  fileName    String
+  fileUrl     String
+  fileType    String
+  fileSize    Int
+  createdAt   DateTime  @default(now())
+}
+
