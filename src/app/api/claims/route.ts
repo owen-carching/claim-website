@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
         : {
             claimReport: {
               user: {
-                email: session.email,
+                email: session.email.toLowerCase(),
               },
             },
           },
