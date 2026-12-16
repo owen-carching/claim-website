@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSessionFromRequest } from "@/lib/auth";
+import { DIRECTORY_ACCOUNTS } from "@/lib/accounts";
 import { handlePrismaError } from "@/lib/prisma-error";
 import {
   Attachment,
@@ -73,37 +74,53 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    const claims: ClaimItem[] = items.map((item) => ({
-      id: item.id,
-      claimReportId: item.claimReportId,
-      category: item.category as ClaimCategory,
-      title: item.title,
-      date: item.date.toISOString().split("T")[0],
-      originName: item.originName,
-      destName: item.destName,
-      distanceKm: item.distanceKm,
-      ratePerKm: item.ratePerKm,
-      isRoundTrip: item.isRoundTrip,
-      amount: item.amount,
-      notes: item.notes,
-      status: (item.claimReport?.status as ClaimStatus) || "DRAFT",
-      userName: item.claimReport?.user?.name || session.name,
-      userEmail: item.claimReport?.user?.email || session.email,
-      userBankName: item.claimReport?.user?.bankName ?? null,
-      userBankAccountNumber: item.claimReport?.user?.bankAccountNumber ?? null,
-      userBankAccountHolder: item.claimReport?.user?.bankAccountHolder ?? null,
-      attachments: item.attachments.map((a) => ({
-        id: a.id,
-        claimItemId: a.claimItemId,
-        fileName: a.fileName,
-        fileUrl: a.fileUrl,
-        fileType: a.fileType,
-        fileSize: a.fileSize,
-        createdAt: a.createdAt.toISOString(),
-      })),
-      createdAt: item.createdAt.toISOString(),
-      updatedAt: item.updatedAt.toISOString(),
-    }));
+    const claims: ClaimItem[] = items.map((item) => {
+      const itemEmail = (
+        item.claimReport?.user?.email || session.email
+      ).toLowerCase();
+      const preset = DIRECTORY_ACCOUNTS.find(
+        (a) => a.email.toLowerCase() === itemEmail
+      );
+
+      return {
+        id: item.id,
+        claimReportId: item.claimReportId,
+        category: item.category as ClaimCategory,
+        title: item.title,
+        date: item.date.toISOString().split("T")[0],
+        originName: item.originName,
+        destName: item.destName,
+        distanceKm: item.distanceKm,
+        ratePerKm: item.ratePerKm,
+        isRoundTrip: item.isRoundTrip,
+        amount: item.amount,
+        notes: item.notes,
+        status: (item.claimReport?.status as ClaimStatus) || "DRAFT",
+        userName: item.claimReport?.user?.name || session.name,
+        userEmail: itemEmail,
+        userBankName:
+          item.claimReport?.user?.bankName ?? preset?.bankName ?? null,
+        userBankAccountNumber:
+          item.claimReport?.user?.bankAccountNumber ??
+          preset?.bankAccountNumber ??
+          null,
+        userBankAccountHolder:
+          item.claimReport?.user?.bankAccountHolder ??
+          preset?.bankAccountHolder ??
+          null,
+        attachments: item.attachments.map((a) => ({
+          id: a.id,
+          claimItemId: a.claimItemId,
+          fileName: a.fileName,
+          fileUrl: a.fileUrl,
+          fileType: a.fileType,
+          fileSize: a.fileSize,
+          createdAt: a.createdAt.toISOString(),
+        })),
+        createdAt: item.createdAt.toISOString(),
+        updatedAt: item.updatedAt.toISOString(),
+      };
+    });
 
     const kpis = computeKpis(claims);
 

@@ -293,6 +293,28 @@ export function ClaimsTable({
           </span>
         </td>
 
+        {isReviewer && (
+          <td className="py-3 px-4 whitespace-nowrap align-top">
+            {claim.userBankName && claim.userBankAccountNumber ? (
+              <div>
+                <p className="font-medium text-slate-900">
+                  {claim.userBankName}
+                </p>
+                <p className="text-[11px] text-slate-600 tabular-nums">
+                  {claim.userBankAccountNumber}
+                </p>
+                {claim.userBankAccountHolder && (
+                  <p className="text-[11px] text-slate-400 truncate max-w-[160px]">
+                    {claim.userBankAccountHolder}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <span className="text-slate-400">Not set</span>
+            )}
+          </td>
+        )}
+
         <td className="py-3 px-4 whitespace-nowrap text-right align-top">
           <span className="font-semibold text-slate-900 tabular-nums">
             {claim.amount.toLocaleString("en-MY", {
@@ -544,6 +566,7 @@ export function ClaimsTable({
                             <th className="py-2 px-4 whitespace-nowrap">Distance</th>
                             <th className="py-2 px-4 whitespace-nowrap">Receipt</th>
                             <th className="py-2 px-4 whitespace-nowrap">Status</th>
+                            <th className="py-2 px-4 whitespace-nowrap">Bank Details</th>
                             <th className="py-2 px-4 whitespace-nowrap text-right">
                               Amount (RM)
                             </th>
@@ -579,6 +602,11 @@ export function ClaimsTable({
                 <th className="py-2.5 px-4 whitespace-nowrap">Distance</th>
                 <th className="py-2.5 px-4 whitespace-nowrap">Receipt</th>
                 <th className="py-2.5 px-4 whitespace-nowrap">Status</th>
+                {isReviewer && (
+                  <th className="py-2.5 px-4 whitespace-nowrap">
+                    Bank Details
+                  </th>
+                )}
                 <th className="py-2.5 px-4 whitespace-nowrap text-right">
                   Amount (RM)
                 </th>
@@ -591,7 +619,7 @@ export function ClaimsTable({
               {filteredClaims.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={isReviewer ? 9 : 8}
+                    colSpan={isReviewer ? 10 : 8}
                     className="py-12 px-4 text-center"
                   >
                     <p className="text-sm font-medium text-slate-700">
