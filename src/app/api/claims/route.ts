@@ -166,6 +166,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const parsedDate = new Date(date);
+    if (isNaN(parsedDate.getTime())) {
+      return NextResponse.json(
+        { error: "Please provide a valid expense date." },
+        { status: 400 }
+      );
+    }
+
     let verifiedAmount = Number(amount) || 0;
 
     if (category === "MILEAGE") {
@@ -220,7 +228,7 @@ export async function POST(request: NextRequest) {
         claimReportId: report.id,
         category: category as PrismaClaimCategory,
         title: title.trim(),
-        date: new Date(date),
+        date: parsedDate,
         originName: originName ? originName.trim() : null,
         destName: destName ? destName.trim() : null,
         distanceKm: distanceKm ? Number(distanceKm) : null,
