@@ -31,18 +31,30 @@ function markDbOffline() {
 export async function GET(request: NextRequest) {
   const session = getSessionFromRequest(request);
 
-  // Merge preset directory accounts with any additional users in PostgreSQL if reachable
   const accounts: SessionUser[] = [...DIRECTORY_ACCOUNTS];
+  let activeSession = session;
+
   if (isDbAvailable()) {
     try {
       const dbUsers = await prisma.user.findMany({
         orderBy: { createdAt: "asc" },
       });
       for (const dbUser of dbUsers) {
-        const exists = accounts.some(
+        const existingIdx = accounts.findIndex(
           (a) => a.email.toLowerCase() === dbUser.email.toLowerCase()
         );
-        if (!exists) {
+        if (existingIdx >= 0) {
+          accounts[existingIdx] = {
+            ...accounts[existingIdx],
+            bankName: dbUser.bankName ?? accounts[existingIdx].bankName,
+            bankAccountNumber:
+              dbUser.bankAccountNumber ??
+              accounts[existingIdx].bankAccountNumber,
+            bankAccountHolder:
+              dbUser.bankAccountHolder ??
+              accounts[existingIdx].bankAccountHolder,
+          };
+        } else {
           const role = (dbUser.role as Role) || "EMPLOYEE";
           accounts.push({
             name: dbUser.name,
@@ -55,7 +67,24 @@ export async function GET(request: NextRequest) {
                 : role === "MANAGER"
                 ? "Management"
                 : "General",
+            bankName: dbUser.bankName,
+            bankAccountNumber: dbUser.bankAccountNumber,
+            bankAccountHolder: dbUser.bankAccountHolder,
           });
+        }
+
+        if (
+          activeSession &&
+          dbUser.email.toLowerCase() === activeSession.email.toLowerCase()
+        ) {
+          activeSession = {
+            ...activeSession,
+            bankName: dbUser.bankName ?? activeSession.bankName,
+            bankAccountNumber:
+              dbUser.bankAccountNumber ?? activeSession.bankAccountNumber,
+            bankAccountHolder:
+              dbUser.bankAccountHolder ?? activeSession.bankAccountHolder,
+          };
         }
       }
     } catch {
@@ -63,7 +92,7 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  if (!session) {
+  if (!activeSession) {
     return NextResponse.json({
       authenticated: false,
       user: null,
@@ -71,18 +100,17 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  // Ensure the active custom account also appears in the switcher list
   if (
     !accounts.some(
-      (a) => a.email.toLowerCase() === session.email.toLowerCase()
+      (a) => a.email.toLowerCase() === activeSession!.email.toLowerCase()
     )
   ) {
-    accounts.unshift(session);
+    accounts.unshift(activeSession);
   }
 
   return NextResponse.json({
     authenticated: true,
-    user: toClientUser(session),
+    user: toClientUser(activeSession),
     accounts,
   });
 }
@@ -103,29 +131,42 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check if account matches directory preset
     const preset = DIRECTORY_ACCOUNTS.find(
       (a) => a.email.toLowerCase() === rawEmail
     );
 
+    let existingDbUser: {
+      id: string;
+      name: string;
+      email: string;
+      role: string;
+      bankName: string | null;
+      bankAccountNumber: string | null;
+      bankAccountHolder: string | null;
+    } | null = null;
+
+    if (isDbAvailable()) {
+      try {
+        existingDbUser = await prisma.user.findUnique({
+          where: { email: rawEmail },
+        });
+      } catch {
+        markDbOffline();
+      }
+    }
+
     let sessionUser: SessionUser;
 
     if (preset && !rawName) {
-      sessionUser = preset;
+      sessionUser = {
+        ...preset,
+        bankName: existingDbUser?.bankName ?? preset.bankName,
+        bankAccountNumber:
+          existingDbUser?.bankAccountNumber ?? preset.bankAccountNumber,
+        bankAccountHolder:
+          existingDbUser?.bankAccountHolder ?? preset.bankAccountHolder,
+      };
     } else {
-      // Check PostgreSQL for existing user if reachable
-      let existingDbUser: { id: string; name: string; email: string; role: string } | null =
-        null;
-      if (isDbAvailable()) {
-        try {
-          existingDbUser = await prisma.user.findUnique({
-            where: { email: rawEmail },
-          });
-        } catch {
-          markDbOffline();
-        }
-      }
-
       const derivedName =
         rawName ||
         preset?.name ||
@@ -155,10 +196,18 @@ export async function POST(request: NextRequest) {
             : role === "MANAGER"
             ? "Management"
             : "Operations"),
+        bankName: existingDbUser?.bankName ?? preset?.bankName ?? null,
+        bankAccountNumber:
+          existingDbUser?.bankAccountNumber ??
+          preset?.bankAccountNumber ??
+          null,
+        bankAccountHolder:
+          existingDbUser?.bankAccountHolder ??
+          preset?.bankAccountHolder ??
+          null,
       };
     }
 
-    // Sync user to PostgreSQL if database is connected
     let dbId: string | undefined;
     if (isDbAvailable()) {
       try {
@@ -172,6 +221,9 @@ export async function POST(request: NextRequest) {
             name: sessionUser.name,
             email: sessionUser.email,
             role: sessionUser.role as PrismaRole,
+            bankName: sessionUser.bankName ?? null,
+            bankAccountNumber: sessionUser.bankAccountNumber ?? null,
+            bankAccountHolder: sessionUser.bankAccountHolder ?? null,
           },
         });
         dbId = upserted.id;
@@ -190,7 +242,7 @@ export async function POST(request: NextRequest) {
       httpOnly: true,
       sameSite: "lax",
       path: "/",
-      maxAge: 60 * 60 * 24 * 30, // 30 days
+      maxAge: 60 * 60 * 24 * 30,
     });
     response.cookies.set(LOGGED_OUT_COOKIE_NAME, "", {
       httpOnly: true,
@@ -202,6 +254,83 @@ export async function POST(request: NextRequest) {
     return response;
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "Sign-in failed";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const session = getSessionFromRequest(request);
+  if (!session) {
+    return NextResponse.json(
+      { error: "Authentication required" },
+      { status: 401 }
+    );
+  }
+
+  try {
+    const body = await request.json();
+    const bankName = String(body.bankName || "").trim();
+    const bankAccountNumber = String(body.bankAccountNumber || "").trim();
+    const bankAccountHolder = String(
+      body.bankAccountHolder || session.name
+    ).trim();
+
+    if (!bankName || !bankAccountNumber) {
+      return NextResponse.json(
+        { error: "Bank name and account number are required." },
+        { status: 400 }
+      );
+    }
+
+    const updatedSession: SessionUser = {
+      ...session,
+      bankName,
+      bankAccountNumber,
+      bankAccountHolder,
+    };
+
+    let dbId: string | undefined;
+    if (isDbAvailable()) {
+      try {
+        const upserted = await prisma.user.upsert({
+          where: { email: session.email.toLowerCase() },
+          update: {
+            bankName,
+            bankAccountNumber,
+            bankAccountHolder,
+          },
+          create: {
+            name: session.name,
+            email: session.email.toLowerCase(),
+            role: session.role as PrismaRole,
+            bankName,
+            bankAccountNumber,
+            bankAccountHolder,
+          },
+        });
+        dbId = upserted.id;
+      } catch {
+        markDbOffline();
+      }
+    }
+
+    const token = encodeSessionToken(updatedSession);
+    const response = NextResponse.json({
+      success: true,
+      user: toClientUser(updatedSession, dbId),
+    });
+
+    response.cookies.set(SESSION_COOKIE_NAME, token, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
+    });
+
+    return response;
+  } catch (error: unknown) {
+    const message =
+      error instanceof Error ? error.message : "Failed to save bank details";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -17,6 +17,9 @@ export interface User {
   role: Role;
   empCode?: string;
   department?: string;
+  bankName?: string | null;
+  bankAccountNumber?: string | null;
+  bankAccountHolder?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -48,6 +51,9 @@ export interface ClaimItem {
   status?: ClaimStatus;
   userName?: string;
   userEmail?: string;
+  userBankName?: string | null;
+  userBankAccountNumber?: string | null;
+  userBankAccountHolder?: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -14,6 +14,7 @@ import { KpiCards } from "@/components/KpiCards";
 import { ClaimsTable } from "@/components/ClaimsTable";
 import { ClaimFormModal } from "@/components/ClaimFormModal";
 import { EvidencePreviewModal } from "@/components/EvidencePreviewModal";
+import { BankDetailsModal } from "@/components/BankDetailsModal";
 import {
   DEFAULT_SESSION_USER,
   DIRECTORY_ACCOUNTS,
@@ -47,6 +48,7 @@ export default function Dashboard() {
   const [kpis, setKpis] = useState<KpiSummary>(INITIAL_KPIS);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isBankModalOpen, setIsBankModalOpen] = useState(false);
   const [previewAttachment, setPreviewAttachment] = useState<Attachment | null>(
     null
   );
@@ -194,6 +196,8 @@ export default function Dashboard() {
     const headers = [
       "Date",
       "Employee",
+      "Bank Name",
+      "Bank Account",
       "Category",
       "Description",
       "Origin",
@@ -202,11 +206,13 @@ export default function Dashboard() {
       "Round Trip",
       "Amount (RM)",
       "Status",
-      "Notes",
+      "Reason",
     ];
     const rows = claims.map((c) => [
       c.date,
       `"${(c.userName || user?.name || "").replace(/"/g, '""')}"`,
+      `"${(c.userBankName || "").replace(/"/g, '""')}"`,
+      `"${(c.userBankAccountNumber || "").replace(/"/g, '""')}"`,
       c.category,
       `"${(c.title || "").replace(/"/g, '""')}"`,
       `"${(c.originName || "").replace(/"/g, '""')}"`,
@@ -251,6 +257,7 @@ export default function Dashboard() {
         user={activeUser}
         accounts={accounts}
         onSwitchAccount={handleSwitchAccount}
+        onOpenBankDetails={() => setIsBankModalOpen(true)}
         onSignInAnother={handleSignOut}
         onSignOut={handleSignOut}
       />
@@ -375,6 +382,19 @@ export default function Dashboard() {
       <EvidencePreviewModal
         attachment={previewAttachment}
         onClose={() => setPreviewAttachment(null)}
+      />
+
+      {/* Payout Bank Details Modal */}
+      <BankDetailsModal
+        isOpen={isBankModalOpen}
+        user={activeUser}
+        onClose={() => setIsBankModalOpen(false)}
+        onSaved={(updatedUser) => {
+          setUser(updatedUser);
+          fetchSession();
+          fetchClaims();
+          showNotification("success", "Payout bank details saved.");
+        }}
       />
 
       {/* Footer */}

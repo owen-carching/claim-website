@@ -30,13 +30,16 @@ enum ClaimCategory {
 }
 
 model User {
-  id           String        @id @default(cuid())
-  name         String
-  email        String        @unique
-  role         Role          @default(EMPLOYEE)
-  claimReports ClaimReport[]
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  id                String        @id @default(cuid())
+  name              String
+  email             String        @unique
+  role              Role          @default(EMPLOYEE)
+  bankName          String?
+  bankAccountNumber String?
+  bankAccountHolder String?
+  claimReports      ClaimReport[]
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 }
 
 model ClaimReport {

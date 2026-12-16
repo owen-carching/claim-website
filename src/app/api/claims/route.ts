@@ -89,6 +89,9 @@ export async function GET(request: NextRequest) {
       status: (item.claimReport?.status as ClaimStatus) || "DRAFT",
       userName: item.claimReport?.user?.name || session.name,
       userEmail: item.claimReport?.user?.email || session.email,
+      userBankName: item.claimReport?.user?.bankName ?? null,
+      userBankAccountNumber: item.claimReport?.user?.bankAccountNumber ?? null,
+      userBankAccountHolder: item.claimReport?.user?.bankAccountHolder ?? null,
       attachments: item.attachments.map((a) => ({
         id: a.id,
         claimItemId: a.claimItemId,
@@ -169,15 +172,18 @@ export async function POST(request: NextRequest) {
 
     // 1. Upsert the currently authenticated user in PostgreSQL
     const user = await prisma.user.upsert({
-      where: { email: session.email },
+      where: { email: session.email.toLowerCase() },
       update: {
         name: session.name,
         role: session.role as PrismaRole,
       },
       create: {
         name: session.name,
-        email: session.email,
+        email: session.email.toLowerCase(),
         role: session.role as PrismaRole,
+        bankName: session.bankName ?? null,
+        bankAccountNumber: session.bankAccountNumber ?? null,
+        bankAccountHolder: session.bankAccountHolder ?? null,
       },
     });
 
@@ -238,6 +244,9 @@ export async function POST(request: NextRequest) {
       status: (created.claimReport?.status as ClaimStatus) || "SUBMITTED",
       userName: created.claimReport?.user?.name || session.name,
       userEmail: created.claimReport?.user?.email || session.email,
+      userBankName: created.claimReport?.user?.bankName ?? null,
+      userBankAccountNumber: created.claimReport?.user?.bankAccountNumber ?? null,
+      userBankAccountHolder: created.claimReport?.user?.bankAccountHolder ?? null,
       attachments: created.attachments.map((a) => ({
         id: a.id,
         claimItemId: a.claimItemId,

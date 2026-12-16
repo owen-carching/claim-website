@@ -137,6 +137,9 @@ export function ClaimsTable({
       {
         email: string;
         name: string;
+        bankName?: string | null;
+        bankAccountNumber?: string | null;
+        bankAccountHolder?: string | null;
         items: ClaimItem[];
         totalAmount: number;
         totalKm: number;
@@ -152,6 +155,9 @@ export function ClaimsTable({
         group = {
           email,
           name,
+          bankName: claim.userBankName,
+          bankAccountNumber: claim.userBankAccountNumber,
+          bankAccountHolder: claim.userBankAccountHolder,
           items: [],
           totalAmount: 0,
           totalKm: 0,
@@ -213,6 +219,11 @@ export function ClaimsTable({
             {claim.userEmail && (
               <p className="text-[11px] text-slate-500">{claim.userEmail}</p>
             )}
+            {claim.userBankName && claim.userBankAccountNumber && (
+              <p className="text-[11px] text-slate-500 tabular-nums mt-0.5">
+                {claim.userBankName} &middot; {claim.userBankAccountNumber}
+              </p>
+            )}
           </td>
         )}
 
@@ -226,7 +237,9 @@ export function ClaimsTable({
               </p>
             )}
           {claim.notes && (
-            <p className="mt-0.5 text-xs text-slate-500">{claim.notes}</p>
+            <p className="mt-0.5 text-xs text-slate-500">
+              <span className="text-slate-400">Reason:</span> {claim.notes}
+            </p>
           )}
         </td>
 
@@ -485,6 +498,11 @@ export function ClaimsTable({
                         </p>
                         <p className="text-[11px] text-slate-500 truncate">
                           {group.email}
+                          {group.bankName && group.bankAccountNumber ? (
+                            <span className="ml-2 text-slate-600 tabular-nums">
+                              &middot; {group.bankName} ({group.bankAccountNumber})
+                            </span>
+                          ) : null}
                         </p>
                       </div>
                     </div>

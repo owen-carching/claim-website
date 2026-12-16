@@ -8,6 +8,7 @@ import {
   UserPlus,
   Check,
   Loader2,
+  Landmark,
 } from "lucide-react";
 import { SessionUser } from "@/lib/accounts";
 import { Role, User } from "@/lib/types";
@@ -18,6 +19,7 @@ interface NavbarProps {
   user: User;
   accounts: SessionUser[];
   onSwitchAccount: (email: string) => Promise<void>;
+  onOpenBankDetails: () => void;
   onSignInAnother: () => void;
   onSignOut: () => Promise<void>;
 }
@@ -39,6 +41,7 @@ export function Navbar({
   user,
   accounts,
   onSwitchAccount,
+  onOpenBankDetails,
   onSignInAnother,
   onSignOut,
 }: NavbarProps) {
@@ -215,8 +218,26 @@ export function Navbar({
                   })}
                 </div>
 
-                {/* Sign in with another account & Sign out */}
+                {/* Bank Details, Switch Account & Sign out */}
                 <div className="py-1">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onOpenBankDetails();
+                    }}
+                    className="w-full px-4 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 flex items-center justify-between gap-2 transition-colors"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Landmark className="h-3.5 w-3.5 text-slate-500" />
+                      <span>Payout bank details</span>
+                    </span>
+                    <span className="text-[11px] text-slate-400 truncate max-w-[100px]">
+                      {user.bankName || "Not set"}
+                    </span>
+                  </button>
+
                   <button
                     type="button"
                     role="menuitem"
