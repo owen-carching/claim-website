@@ -31,11 +31,6 @@ const STATUS_BADGE: Record<
   ClaimStatus,
   { label: string; badgeClass: string; dotClass: string }
 > = {
-  DRAFT: {
-    label: "Draft",
-    badgeClass: "bg-slate-100 text-slate-700 border-slate-200",
-    dotClass: "bg-slate-400",
-  },
   SUBMITTED: {
     label: "Submitted",
     badgeClass: "bg-amber-50 text-amber-800 border-amber-200",
@@ -57,7 +52,6 @@ const STATUS_TABS: { id: string; label: string }[] = [
   { id: "ALL", label: "All Claims" },
   { id: "SUBMITTED", label: "Submitted" },
   { id: "APPROVED", label: "Approved" },
-  { id: "DRAFT", label: "Draft" },
   { id: "REJECTED", label: "Rejected" },
 ];
 
@@ -119,7 +113,7 @@ export function ClaimsTable({
         filterCategory === "ALL" || claim.category === filterCategory;
 
       const matchesStatus =
-        filterStatus === "ALL" || (claim.status || "DRAFT") === filterStatus;
+        filterStatus === "ALL" || (claim.status || "SUBMITTED") === filterStatus;
 
       const matchesWorker =
         !isReviewer ||
@@ -166,9 +160,11 @@ export function ClaimsTable({
         groups.set(email, group);
       }
       group.items.push(claim);
-      group.totalAmount += claim.amount || 0;
+      if (claim.status !== "REJECTED") {
+        group.totalAmount += claim.amount || 0;
+      }
       group.totalKm += claim.distanceKm || 0;
-      if (claim.status === "SUBMITTED" || claim.status === "DRAFT") {
+      if (claim.status === "SUBMITTED") {
         group.pendingCount += 1;
       }
     }
@@ -179,7 +175,7 @@ export function ClaimsTable({
   }, [filteredClaims]);
 
   const filteredTotal = filteredClaims.reduce(
-    (sum, item) => sum + (item.amount || 0),
+    (sum, item) => sum + (item.status === "REJECTED" ? 0 : item.amount || 0),
     0
   );
 
@@ -191,7 +187,7 @@ export function ClaimsTable({
           )
         : claims;
     if (statusId === "ALL") return base.length;
-    return base.filter((c) => (c.status || "DRAFT") === statusId).length;
+    return base.filter((c) => (c.status || "SUBMITTED") === statusId).length;
   };
 
   const toggleWorkerCollapse = (email: string) => {
@@ -199,11 +195,9 @@ export function ClaimsTable({
   };
 
   const renderClaimRow = (claim: ClaimItem, showEmployeeCol: boolean) => {
-    const currentStatus = claim.status || "DRAFT";
-    const statusInfo = STATUS_BADGE[currentStatus] || STATUS_BADGE.DRAFT;
+    const currentStatus = claim.status || "SUBMITTED";
+    const statusInfo = STATUS_BADGE[currentStatus] || STATUS_BADGE.SUBMITTED;
     const categoryLabel = CATEGORY_LABELS[claim.category] || claim.category;
-    const canEmployeeEditStatus =
-      currentStatus === "DRAFT" || currentStatus === "SUBMITTED";
 
     return (
       <tr key={claim.id} className="hover:bg-slate-50/80 transition-colors">
@@ -335,22 +329,9 @@ export function ClaimsTable({
                 }
                 className="bg-white hover:bg-slate-50 text-slate-700 text-xs px-2 py-1 rounded border border-slate-300 focus:outline-none focus:border-blue-600 cursor-pointer"
               >
-                <option value="DRAFT">Draft</option>
                 <option value="SUBMITTED">Submitted</option>
                 <option value="APPROVED">Approve</option>
                 <option value="REJECTED">Reject</option>
-              </select>
-            ) : canEmployeeEditStatus ? (
-              <select
-                aria-label="Update status"
-                value={currentStatus}
-                onChange={(e) =>
-                  onStatusChange(claim.id, e.target.value as ClaimStatus)
-                }
-                className="bg-white hover:bg-slate-50 text-slate-700 text-xs px-2 py-1 rounded border border-slate-300 focus:outline-none focus:border-blue-600 cursor-pointer"
-              >
-                <option value="DRAFT">Draft</option>
-                <option value="SUBMITTED">Submitted</option>
               </select>
             ) : null}
 

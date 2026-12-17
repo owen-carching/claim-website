@@ -2,29 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSessionFromRequest } from "@/lib/auth";
 import { handlePrismaError } from "@/lib/prisma-error";
-import { ClaimCategory, ClaimItem, ClaimStatus, KpiSummary } from "@/lib/types";
+import { computeKpis } from "@/lib/kpis";
+import { ClaimCategory, ClaimItem, ClaimStatus } from "@/lib/types";
 import { ClaimStatus as PrismaClaimStatus } from "@prisma/client";
-
-function computeKpis(claims: ClaimItem[]): KpiSummary {
-  const totalClaimAmount = claims.reduce((acc, c) => acc + (c.amount || 0), 0);
-  const totalMileageKm = claims.reduce(
-    (acc, c) => acc + (c.distanceKm || 0),
-    0
-  );
-  const totalSubmissions = claims.length;
-  const pendingCount = claims.filter(
-    (c) => c.status === "SUBMITTED" || c.status === "DRAFT"
-  ).length;
-  const approvedCount = claims.filter((c) => c.status === "APPROVED").length;
-
-  return {
-    totalClaimAmount: Math.round(totalClaimAmount * 100) / 100,
-    totalMileageKm: Math.round(totalMileageKm * 10) / 10,
-    totalSubmissions,
-    pendingCount,
-    approvedCount,
-  };
-}
 
 export async function PATCH(
   request: NextRequest,
@@ -44,7 +24,6 @@ export async function PATCH(
     const { status } = body;
 
     const validStatuses: ClaimStatus[] = [
-      "DRAFT",
       "SUBMITTED",
       "APPROVED",
       "REJECTED",
@@ -140,7 +119,7 @@ export async function PATCH(
       date: c.date.toISOString().split("T")[0],
       amount: c.amount,
       distanceKm: c.distanceKm,
-      status: (c.claimReport?.status as ClaimStatus) || "DRAFT",
+      status: (c.claimReport?.status as ClaimStatus) || "SUBMITTED",
       createdAt: c.createdAt.toISOString(),
       updatedAt: c.updatedAt.toISOString(),
     }));
@@ -214,7 +193,7 @@ export async function DELETE(
       date: c.date.toISOString().split("T")[0],
       amount: c.amount,
       distanceKm: c.distanceKm,
-      status: (c.claimReport?.status as ClaimStatus) || "DRAFT",
+      status: (c.claimReport?.status as ClaimStatus) || "SUBMITTED",
       createdAt: c.createdAt.toISOString(),
       updatedAt: c.updatedAt.toISOString(),
     }));

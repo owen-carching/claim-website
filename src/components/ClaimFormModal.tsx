@@ -289,11 +289,11 @@ export function ClaimFormModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 overflow-y-auto">
-      <div className="relative w-full max-w-xl bg-white border border-slate-200 rounded-lg shadow-xl overflow-hidden my-8">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-900/40">
+      <div className="relative w-full max-w-3xl bg-white border border-slate-200 rounded-lg shadow-xl overflow-hidden">
         {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-900">
+        <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-slate-900">
             New Expense Claim
           </h2>
           <button
@@ -307,7 +307,7 @@ export function ClaimFormModal({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit}>
-          <div className="p-6 space-y-4">
+          <div className="px-5 py-3.5 space-y-3">
             {formError && (
               <div className="p-3 rounded-md bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2">
                 <AlertCircle className="h-4 w-4 shrink-0 text-red-600 mt-0.5" />
@@ -331,7 +331,7 @@ export function ClaimFormModal({
                         setCategory(cat.id);
                         setFormError(null);
                       }}
-                      className={`py-2 px-2.5 rounded-md text-xs font-medium border transition-colors ${
+                      className={`py-1.5 px-2.5 rounded-md text-xs font-medium border transition-colors ${
                         isSelected
                           ? "bg-blue-50 border-blue-600 text-blue-700"
                           : "bg-white border-slate-300 text-slate-700 hover:bg-slate-50"
@@ -345,7 +345,7 @@ export function ClaimFormModal({
             </div>
 
             {/* Description & Date */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="sm:col-span-2">
                 <label
                   htmlFor="title"
@@ -383,7 +383,7 @@ export function ClaimFormModal({
 
             {/* Mileage Fields vs Standard Amount */}
             {category === "MILEAGE" ? (
-              <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-3.5">
+              <div className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-700">
                     Route &amp; Mileage Calculation
@@ -393,25 +393,27 @@ export function ClaimFormModal({
                   </span>
                 </div>
 
-                <AddressAutocomplete
-                  id="origin"
-                  label="Origin"
-                  placeholder="Enter starting address in Malaysia"
-                  value={originName}
-                  onChange={handleOriginChange}
-                  required
-                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <AddressAutocomplete
+                    id="origin"
+                    label="Origin"
+                    placeholder="Starting address in Malaysia"
+                    value={originName}
+                    onChange={handleOriginChange}
+                    required
+                  />
 
-                <AddressAutocomplete
-                  id="destination"
-                  label="Destination"
-                  placeholder="Enter destination address in Malaysia"
-                  value={destName}
-                  onChange={handleDestChange}
-                  required
-                />
+                  <AddressAutocomplete
+                    id="destination"
+                    label="Destination"
+                    placeholder="Destination address in Malaysia"
+                    value={destName}
+                    onChange={handleDestChange}
+                    required
+                  />
+                </div>
 
-                <div className="flex items-center justify-between pt-1">
+                <div className="flex items-center justify-between">
                   <label className="inline-flex items-center gap-2 cursor-pointer text-xs text-slate-700 select-none">
                     <input
                       type="checkbox"
@@ -501,121 +503,122 @@ export function ClaimFormModal({
               </div>
             )}
 
-            {/* Reason */}
-            <div>
-              <label
-                htmlFor="notes"
-                className="block text-xs font-medium text-slate-700 mb-1"
-              >
-                Reason{" "}
-                <span className="text-slate-400 font-normal">(Optional)</span>
-              </label>
-              <textarea
-                id="notes"
-                rows={2}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Reason for expense, client name, or reference number"
-                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-              />
-            </div>
+            {/* Reason & Supporting Receipt */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+              <div>
+                <label
+                  htmlFor="notes"
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
+                  Reason{" "}
+                  <span className="text-slate-400 font-normal">(Optional)</span>
+                </label>
+                <textarea
+                  id="notes"
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Reason, client name, or reference no."
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 resize-none"
+                />
+              </div>
 
-            {/* Supporting Receipt */}
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Supporting Receipt
-              </label>
-              {attachment ? (() => {
-                const isImage =
-                  attachment.fileType.startsWith("image/") ||
-                  /\.(jpe?g|png|webp|gif)$/i.test(attachment.fileName) ||
-                  /\.(jpe?g|png|webp|gif)$/i.test(attachment.fileUrl);
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Supporting Receipt
+                </label>
+                {attachment ? (() => {
+                  const isImage =
+                    attachment.fileType.startsWith("image/") ||
+                    /\.(jpe?g|png|webp|gif)$/i.test(attachment.fileName) ||
+                    /\.(jpe?g|png|webp|gif)$/i.test(attachment.fileUrl);
 
-                return (
-                  <div className="px-3 py-2.5 rounded-md bg-slate-50 border border-slate-200 flex items-center justify-between">
-                    <div className="flex items-center gap-3 truncate mr-3">
-                      {isImage && !previewFailed ? (
-                        <div className="h-10 w-10 rounded border border-slate-200 bg-white overflow-hidden shrink-0">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={attachment.fileUrl}
-                            alt={attachment.fileName}
-                            onError={() => setPreviewFailed(true)}
-                            className="h-full w-full object-cover"
-                          />
+                  return (
+                    <div className="px-3 py-2 rounded-md bg-slate-50 border border-slate-200 flex items-center justify-between h-[58px]">
+                      <div className="flex items-center gap-2.5 truncate mr-2">
+                        {isImage && !previewFailed ? (
+                          <div className="h-9 w-9 rounded border border-slate-200 bg-white overflow-hidden shrink-0">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={attachment.fileUrl}
+                              alt={attachment.fileName}
+                              onError={() => setPreviewFailed(true)}
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                        ) : (
+                          <div className="h-9 w-9 rounded border border-slate-200 bg-white flex items-center justify-center shrink-0">
+                            <FileText className="h-4 w-4 text-slate-500" />
+                          </div>
+                        )}
+                        <div className="truncate">
+                          <p className="text-xs font-medium text-slate-900 truncate">
+                            {attachment.fileName}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            {Math.round(attachment.fileSize / 1024)} KB
+                          </p>
                         </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <a
+                          href={attachment.fileUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="p-1 text-slate-500 hover:text-blue-600 rounded transition-colors"
+                          title="View uploaded file"
+                        >
+                          <Eye className="h-4 w-4" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAttachment(null);
+                            setPreviewFailed(false);
+                          }}
+                          className="p-1 text-slate-500 hover:text-red-600 rounded transition-colors"
+                          title="Remove file"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })() : (
+                  <div className="relative border border-dashed border-slate-300 hover:border-slate-400 rounded-md px-3 py-2 cursor-pointer transition-colors bg-slate-50/50 h-[58px] flex items-center justify-center">
+                    <input
+                      type="file"
+                      id="evidence-file"
+                      accept=".jpg,.jpeg,.png,.pdf"
+                      onChange={handleFileUpload}
+                      className="absolute inset-0 opacity-0 cursor-pointer"
+                    />
+                    <div className="flex items-center gap-2.5">
+                      {isUploading ? (
+                        <Loader2 className="h-4 w-4 text-slate-400 animate-spin shrink-0" />
                       ) : (
-                        <div className="h-10 w-10 rounded border border-slate-200 bg-white flex items-center justify-center shrink-0">
-                          <FileText className="h-4 w-4 text-slate-500" />
-                        </div>
+                        <Upload className="h-4 w-4 text-slate-400 shrink-0" />
                       )}
-                      <div className="truncate">
-                        <p className="text-xs font-medium text-slate-900 truncate">
-                          {attachment.fileName}
+                      <div className="text-left">
+                        <p className="text-xs font-medium text-slate-700 leading-tight">
+                          {isUploading ? "Uploading file..." : "Attach receipt or drag here"}
                         </p>
-                        <p className="text-[11px] text-slate-500">
-                          {Math.round(attachment.fileSize / 1024)} KB
+                        <p className="text-[11px] text-slate-500 leading-tight">
+                          JPG, PNG, or PDF up to 5.0 MB
                         </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <a
-                        href={attachment.fileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="p-1 text-slate-500 hover:text-blue-600 rounded transition-colors"
-                        title="View uploaded file"
-                      >
-                        <Eye className="h-4 w-4" />
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAttachment(null);
-                          setPreviewFailed(false);
-                        }}
-                        className="p-1 text-slate-500 hover:text-red-600 rounded transition-colors"
-                        title="Remove file"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    </div>
                   </div>
-                );
-              })() : (
-                <div className="relative border border-dashed border-slate-300 hover:border-slate-400 rounded-md px-4 py-4 text-center cursor-pointer transition-colors bg-slate-50/50">
-                  <input
-                    type="file"
-                    id="evidence-file"
-                    accept=".jpg,.jpeg,.png,.pdf"
-                    onChange={handleFileUpload}
-                    className="absolute inset-0 opacity-0 cursor-pointer"
-                  />
-                  <div className="flex flex-col items-center justify-center gap-1">
-                    {isUploading ? (
-                      <Loader2 className="h-5 w-5 text-slate-400 animate-spin" />
-                    ) : (
-                      <Upload className="h-5 w-5 text-slate-400" />
-                    )}
-                    <p className="text-xs font-medium text-slate-700">
-                      {isUploading
-                        ? "Uploading file..."
-                        : "Click to attach receipt or drag file here"}
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      JPG, PNG, or PDF up to 5.0 MB
-                    </p>
-                  </div>
-                </div>
-              )}
-              {uploadError && (
-                <p className="text-xs text-red-600 mt-1.5">{uploadError}</p>
-              )}
+                )}
+                {uploadError && (
+                  <p className="text-xs text-red-600 mt-1">{uploadError}</p>
+                )}
+              </div>
             </div>
           </div>
 
           {/* Modal Footer */}
-          <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2.5">
+          <div className="px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}

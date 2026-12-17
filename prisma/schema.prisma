@@ -14,7 +14,6 @@ enum Role {
 }
 
 enum ClaimStatus {
-  DRAFT
   SUBMITTED
   APPROVED
   REJECTED
@@ -47,7 +46,7 @@ model ClaimReport {
   userId      String
   user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   title       String
-  status      ClaimStatus @default(DRAFT)
+  status      ClaimStatus @default(SUBMITTED)
   totalAmount Float       @default(0.0)
   items       ClaimItem[]
   createdAt   DateTime    @default(now())

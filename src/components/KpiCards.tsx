@@ -26,13 +26,13 @@ export function KpiCards({ kpis }: KpiCardsProps) {
         </p>
       </div>
 
-      {/* Pending / Draft */}
+      {/* Pending Review */}
       <div className="p-4 sm:p-5">
         <p className="text-xs font-medium text-slate-500">Pending Review</p>
         <p className="mt-1.5 text-2xl font-semibold text-slate-900 tabular-nums tracking-tight">
           {kpis.pendingCount}
         </p>
-        <p className="mt-1 text-xs text-slate-500">Draft &amp; submitted items</p>
+        <p className="mt-1 text-xs text-slate-500">Submitted items</p>
       </div>
 
       {/* Approved */}

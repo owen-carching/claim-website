@@ -220,7 +220,7 @@ export default function Dashboard() {
       c.distanceKm ?? "",
       c.isRoundTrip ? "Yes" : "No",
       c.amount.toFixed(2),
-      c.status || "DRAFT",
+      c.status || "SUBMITTED",
       `"${(c.notes || "").replace(/"/g, '""')}"`,
     ]);
     const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");

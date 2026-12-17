@@ -1,6 +1,6 @@
 export type Role = "EMPLOYEE" | "MANAGER" | "FINANCE";
 
-export type ClaimStatus = "DRAFT" | "SUBMITTED" | "APPROVED" | "REJECTED";
+export type ClaimStatus = "SUBMITTED" | "APPROVED" | "REJECTED";
 
 export type ClaimCategory =
   | "MILEAGE"

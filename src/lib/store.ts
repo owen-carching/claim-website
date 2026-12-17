@@ -2,6 +2,7 @@ import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
 import { prisma } from "./db";
+import { computeKpis } from "./kpis";
 import { ClaimItem, ClaimCategory, ClaimStatus, KpiSummary, User } from "./types";
 import {
   ClaimCategory as PrismaClaimCategory,
@@ -85,7 +86,7 @@ const SEED_CLAIMS: ClaimItem[] = [
     isRoundTrip: false,
     amount: 7.5,
     notes: "Touch 'n Go RFID toll deduction for client trip.",
-    status: "DRAFT",
+    status: "SUBMITTED",
     attachments: [],
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -149,7 +150,7 @@ export async function getClaims(): Promise<ClaimItem[]> {
         isRoundTrip: item.isRoundTrip,
         amount: item.amount,
         notes: item.notes,
-        status: (item.claimReport?.status as ClaimStatus) || "DRAFT",
+        status: (item.claimReport?.status as ClaimStatus) || "SUBMITTED",
         attachments: item.attachments.map((a) => ({
           id: a.id,
           claimItemId: a.claimItemId,
@@ -206,14 +207,14 @@ export async function createClaim(itemData: {
       }
 
       let report = await prisma.claimReport.findFirst({
-        where: { userId: defaultUser.id, status: "DRAFT" },
+        where: { userId: defaultUser.id, status: "SUBMITTED" },
       });
       if (!report) {
         report = await prisma.claimReport.create({
           data: {
             userId: defaultUser.id,
             title: `Expenses - ${new Date().toLocaleString("en-MY", { month: "short", year: "numeric" })}`,
-            status: "DRAFT",
+            status: "SUBMITTED",
             totalAmount: 0,
           },
         });
@@ -366,20 +367,6 @@ export async function deleteClaim(id: string): Promise<boolean> {
 
 export async function getKpiSummary(): Promise<KpiSummary> {
   const claims = await getClaims();
-  const totalClaimAmount = claims.reduce((acc, c) => acc + (c.amount || 0), 0);
-  const totalMileageKm = claims.reduce((acc, c) => acc + (c.distanceKm || 0), 0);
-  const totalSubmissions = claims.length;
-  const pendingCount = claims.filter(
-    (c) => c.status === "SUBMITTED" || c.status === "DRAFT"
-  ).length;
-  const approvedCount = claims.filter((c) => c.status === "APPROVED").length;
-
-  return {
-    totalClaimAmount: Math.round(totalClaimAmount * 100) / 100,
-    totalMileageKm: Math.round(totalMileageKm * 10) / 10,
-    totalSubmissions,
-    pendingCount,
-    approvedCount,
-  };
+  return computeKpis(claims);
 }
 
