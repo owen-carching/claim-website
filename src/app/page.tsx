@@ -307,11 +307,6 @@ export default function Dashboard() {
             <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
               {isReviewer ? "Team Expense Claims" : "Expense Claims"}
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {isReviewer
-                ? "Review, audit receipts, and approve employee reimbursement submissions."
-                : "Submit and track your business expense and mileage reimbursement requests."}
-            </p>
           </div>
 
           <div className="flex items-center gap-2">
