@@ -70,9 +70,24 @@ export class LocalStorageAdapter implements StorageAdapter {
   }
 }
 
-// Ready for Supabase or Cloudflare R2 adapters
+export class DatabaseStorageAdapter implements StorageAdapter {
+  async uploadFile(
+    fileBuffer: Buffer,
+    originalName: string,
+    mimeType: string
+  ): Promise<StoredFile> {
+    const base64 = fileBuffer.toString("base64");
+    return {
+      id: crypto.randomUUID(),
+      fileName: originalName,
+      fileUrl: `data:${mimeType};base64,${base64}`,
+      fileType: mimeType,
+      fileSize: fileBuffer.length,
+    };
+  }
+}
+
 export function getStorageAdapter(): StorageAdapter {
-  // If SUPABASE_URL & SUPABASE_KEY are provided, Supabase adapter can be returned here
-  return new LocalStorageAdapter();
+  return new DatabaseStorageAdapter();
 }
 

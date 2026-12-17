@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo } from "react";
 import {
   X,
   ExternalLink,
@@ -35,6 +35,34 @@ export function EvidencePreviewModal({
     };
   }, [attachment, onClose]);
 
+  const previewUrl = useMemo(() => {
+    if (!attachment) return "";
+    const url = attachment.fileUrl;
+    if (!url.startsWith("data:")) return url;
+
+    try {
+      const [header, base64Data] = url.split(",");
+      const mimeMatch = header.match(/data:([^;]+)/);
+      const mime = mimeMatch ? mimeMatch[1] : attachment.fileType || "application/octet-stream";
+      const binary = atob(base64Data || "");
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return URL.createObjectURL(new Blob([bytes], { type: mime }));
+    } catch {
+      return url;
+    }
+  }, [attachment]);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
+
   if (!attachment) return null;
 
   const isPdf =
@@ -68,7 +96,7 @@ export function EvidencePreviewModal({
 
           <div className="flex items-center gap-1.5 shrink-0">
             <a
-              href={attachment.fileUrl}
+              href={previewUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded transition-colors"
@@ -77,7 +105,7 @@ export function EvidencePreviewModal({
               <ExternalLink className="h-4 w-4" />
             </a>
             <a
-              href={attachment.fileUrl}
+              href={previewUrl}
               download={attachment.fileName}
               className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded transition-colors"
               title="Download file"
@@ -99,13 +127,13 @@ export function EvidencePreviewModal({
           {isPdf ? (
             <div className="w-full h-[68vh] rounded border border-slate-200 bg-white overflow-hidden flex flex-col">
               <object
-                data={`${attachment.fileUrl}#view=FitH`}
+                data={`${previewUrl}#view=FitH`}
                 type="application/pdf"
                 className="w-full h-full flex-1"
                 aria-label={attachment.fileName}
               >
                 <iframe
-                  src={`${attachment.fileUrl}#view=FitH`}
+                  src={`${previewUrl}#view=FitH`}
                   title={attachment.fileName}
                   className="w-full h-full border-0"
                 >
@@ -115,7 +143,7 @@ export function EvidencePreviewModal({
                       Inline PDF preview is not available in this browser
                     </p>
                     <a
-                      href={attachment.fileUrl}
+                      href={previewUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="mt-3 px-3.5 py-2 bg-blue-600 text-white font-medium rounded-md text-xs hover:bg-blue-700"
@@ -130,7 +158,7 @@ export function EvidencePreviewModal({
             <div className="relative max-h-[68vh] flex items-center justify-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={attachment.fileUrl}
+                src={previewUrl}
                 alt={attachment.fileName}
                 className="max-h-[68vh] max-w-full object-contain rounded border border-slate-200 bg-white shadow-sm"
               />
