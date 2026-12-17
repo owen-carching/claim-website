@@ -21,7 +21,7 @@ export async function PATCH(
   try {
     const { id } = params;
     const body = await request.json();
-    const { status } = body;
+    const { status, rejectionReason } = body;
 
     const validStatuses: ClaimStatus[] = [
       "SUBMITTED",
@@ -32,6 +32,16 @@ export async function PATCH(
     if (!status || !validStatuses.includes(status)) {
       return NextResponse.json(
         { error: "Invalid claim status provided" },
+        { status: 400 }
+      );
+    }
+
+    const trimmedReason =
+      typeof rejectionReason === "string" ? rejectionReason.trim() : "";
+
+    if (status === "REJECTED" && !trimmedReason) {
+      return NextResponse.json(
+        { error: "Please provide a reason for rejecting this claim." },
         { status: 400 }
       );
     }
@@ -73,7 +83,10 @@ export async function PATCH(
 
     await prisma.claimReport.update({
       where: { id: item.claimReportId },
-      data: { status: status as PrismaClaimStatus },
+      data: {
+        status: status as PrismaClaimStatus,
+        rejectionReason: status === "REJECTED" ? trimmedReason : null,
+      },
     });
 
     const updatedClaim: ClaimItem = {
@@ -90,6 +103,7 @@ export async function PATCH(
       amount: item.amount,
       notes: item.notes,
       status: status as ClaimStatus,
+      rejectionReason: status === "REJECTED" ? trimmedReason : null,
       userName: item.claimReport?.user?.name,
       userEmail: item.claimReport?.user?.email,
       attachments: item.attachments.map((a) => ({

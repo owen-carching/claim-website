@@ -49,6 +49,7 @@ export interface ClaimItem {
   notes?: string | null;
   attachments?: Attachment[];
   status?: ClaimStatus;
+  rejectionReason?: string | null;
   userName?: string;
   userEmail?: string;
   userBankName?: string | null;

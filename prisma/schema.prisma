@@ -45,9 +45,10 @@ model ClaimReport {
   id          String      @id @default(cuid())
   userId      String
   user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title       String
-  status      ClaimStatus @default(SUBMITTED)
-  totalAmount Float       @default(0.0)
+  title           String
+  status          ClaimStatus @default(SUBMITTED)
+  rejectionReason String?
+  totalAmount     Float       @default(0.0)
   items       ClaimItem[]
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt

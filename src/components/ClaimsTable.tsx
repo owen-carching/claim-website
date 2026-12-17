@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
-import { Paperclip, Trash2, Search, ChevronDown, ChevronRight, Plus } from "lucide-react";
+import { Paperclip, Trash2, Search, ChevronDown, ChevronRight, Plus, X } from "lucide-react";
 import {
   Attachment,
   ClaimCategory,
@@ -14,9 +14,12 @@ interface ClaimsTableProps {
   claims: ClaimItem[];
   userRole: Role;
   onPreviewAttachment: (attachment: Attachment) => void;
-  onStatusChange: (id: string, status: ClaimStatus) => void;
+  onStatusChange: (
+    id: string,
+    status: ClaimStatus,
+    rejectionReason?: string
+  ) => void;
   onDeleteClaim: (id: string) => void;
-  onNewClaim?: () => void;
 }
 
 const CATEGORY_LABELS: Record<ClaimCategory, string> = {
@@ -69,7 +72,6 @@ export function ClaimsTable({
   onPreviewAttachment,
   onStatusChange,
   onDeleteClaim,
-  onNewClaim,
 }: ClaimsTableProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterCategory, setFilterCategory] = useState<string>("ALL");
@@ -77,6 +79,12 @@ export function ClaimsTable({
   const [filterWorker, setFilterWorker] = useState<string>("ALL");
   const [groupByWorker, setGroupByWorker] = useState<boolean>(true);
   const [collapsedWorkers, setCollapsedWorkers] = useState<Record<string, boolean>>({});
+  const [rejectTarget, setRejectTarget] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
+  const [rejectReasonInput, setRejectReasonInput] = useState("");
+  const [rejectError, setRejectError] = useState<string | null>(null);
 
   const isReviewer = userRole === "MANAGER" || userRole === "FINANCE";
 
@@ -287,6 +295,14 @@ export function ClaimsTable({
             />
             {statusInfo.label}
           </span>
+          {currentStatus === "REJECTED" && claim.rejectionReason && (
+            <p
+              className="mt-1 text-[11px] text-red-600/90 max-w-[180px] whitespace-normal leading-snug"
+              title={claim.rejectionReason}
+            >
+              ({claim.rejectionReason})
+            </p>
+          )}
         </td>
 
         {isReviewer && (
@@ -326,9 +342,16 @@ export function ClaimsTable({
               <select
                 aria-label="Update status"
                 value={currentStatus}
-                onChange={(e) =>
-                  onStatusChange(claim.id, e.target.value as ClaimStatus)
-                }
+                onChange={(e) => {
+                  const nextStatus = e.target.value as ClaimStatus;
+                  if (nextStatus === "REJECTED") {
+                    setRejectTarget({ id: claim.id, title: claim.title });
+                    setRejectReasonInput(claim.rejectionReason || "");
+                    setRejectError(null);
+                  } else {
+                    onStatusChange(claim.id, nextStatus);
+                  }
+                }}
                 className="bg-white hover:bg-slate-50 text-slate-700 text-xs px-2 py-1 rounded border border-slate-300 focus:outline-none focus:border-blue-600 cursor-pointer"
               >
                 <option value="SUBMITTED">Submitted</option>
@@ -350,29 +373,6 @@ export function ClaimsTable({
       </tr>
     );
   };
-
-  const renderEmptyState = () => (
-    <div className="py-12 px-4 text-center">
-      <p className="text-sm font-medium text-slate-700">
-        No expense claims found
-      </p>
-      <p className="text-xs text-slate-500 mt-1">
-        {claims.length === 0
-          ? "Get started by submitting your first expense or mileage claim."
-          : "Try adjusting your search or filter criteria."}
-      </p>
-      {claims.length === 0 && onNewClaim && (
-        <button
-          type="button"
-          onClick={onNewClaim}
-          className="mt-4 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm hover:shadow active:scale-[0.98] inline-flex items-center gap-1.5 transition-all"
-        >
-          <Plus className="h-4 w-4 stroke-[2.5]" />
-          Submit Your First Claim
-        </button>
-      )}
-    </div>
-  );
 
   return (
     <div className="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
@@ -489,7 +489,16 @@ export function ClaimsTable({
       {/* Content: Grouped by Worker (Manager/Finance) OR Flat Table */}
       {isReviewer && groupByWorker ? (
         groupedByWorker.length === 0 ? (
-          renderEmptyState()
+          <div className="py-12 px-4 text-center">
+            <p className="text-sm font-medium text-slate-700">
+              No expense claims found
+            </p>
+            <p className="text-xs text-slate-500 mt-1">
+              {claims.length === 0
+                ? 'Click "New Claim" above to submit an expense or mileage claim.'
+                : "Try adjusting your search or filter criteria."}
+            </p>
+          </div>
         ) : (
           <div className="divide-y divide-slate-200">
             {groupedByWorker.map((group) => {
@@ -615,8 +624,18 @@ export function ClaimsTable({
             <tbody className="divide-y divide-slate-200">
               {filteredClaims.length === 0 ? (
                 <tr>
-                  <td colSpan={isReviewer ? 10 : 8}>
-                    {renderEmptyState()}
+                  <td
+                    colSpan={isReviewer ? 10 : 8}
+                    className="py-12 px-4 text-center"
+                  >
+                    <p className="text-sm font-medium text-slate-700">
+                      No expense claims found
+                    </p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {claims.length === 0
+                        ? 'Click "New Claim" above to submit an expense or mileage claim.'
+                        : "Try adjusting your search or filter criteria."}
+                    </p>
                   </td>
                 </tr>
               ) : (
@@ -648,6 +667,77 @@ export function ClaimsTable({
           })}
         </span>
       </div>
+
+      {/* Rejection Reason Modal */}
+      {rejectTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40">
+          <div className="w-full max-w-md bg-white border border-slate-200 rounded-lg shadow-xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-slate-900">
+                Reject Claim
+              </h3>
+              <button
+                type="button"
+                onClick={() => setRejectTarget(null)}
+                className="p-1 text-slate-400 hover:text-slate-600 rounded transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const trimmed = rejectReasonInput.trim();
+                if (!trimmed) {
+                  setRejectError("Please enter a reason for rejecting this claim.");
+                  return;
+                }
+                onStatusChange(rejectTarget.id, "REJECTED", trimmed);
+                setRejectTarget(null);
+              }}
+            >
+              <div className="p-5 space-y-3">
+                <p className="text-xs text-slate-600">
+                  Provide a reason for rejecting{" "}
+                  <span className="font-medium text-slate-900">
+                    {rejectTarget.title}
+                  </span>
+                  :
+                </p>
+                <textarea
+                  rows={3}
+                  autoFocus
+                  value={rejectReasonInput}
+                  onChange={(e) => {
+                    setRejectReasonInput(e.target.value);
+                    if (rejectError) setRejectError(null);
+                  }}
+                  placeholder="e.g., Missing receipt, duplicate submission, out of policy"
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-600/20 focus:border-red-600"
+                />
+                {rejectError && (
+                  <p className="text-xs text-red-600">{rejectError}</p>
+                )}
+              </div>
+              <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRejectTarget(null)}
+                  className="px-3.5 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-md bg-red-600 hover:bg-red-700 text-xs font-semibold text-white shadow-sm transition-colors"
+                >
+                  Confirm Reject
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

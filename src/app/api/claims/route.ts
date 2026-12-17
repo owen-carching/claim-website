@@ -75,6 +75,7 @@ export async function GET(request: NextRequest) {
         amount: item.amount,
         notes: item.notes,
         status: (item.claimReport?.status as ClaimStatus) || "SUBMITTED",
+      rejectionReason: item.claimReport?.rejectionReason ?? null,
         userName: item.claimReport?.user?.name || session.name,
         userEmail: itemEmail,
         userBankName:
@@ -246,6 +247,7 @@ export async function POST(request: NextRequest) {
       amount: created.amount,
       notes: created.notes,
       status: (created.claimReport?.status as ClaimStatus) || "SUBMITTED",
+      rejectionReason: created.claimReport?.rejectionReason ?? null,
       userName: created.claimReport?.user?.name || session.name,
       userEmail: created.claimReport?.user?.email || session.email,
       userBankName: created.claimReport?.user?.bankName ?? null,
@@ -281,6 +283,7 @@ export async function POST(request: NextRequest) {
       amount: item.amount,
       distanceKm: item.distanceKm,
       status: (item.claimReport?.status as ClaimStatus) || "SUBMITTED",
+      rejectionReason: item.claimReport?.rejectionReason ?? null,
       createdAt: item.createdAt.toISOString(),
       updatedAt: item.updatedAt.toISOString(),
     }));
