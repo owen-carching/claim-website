@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
-import { Paperclip, Trash2, Search, ChevronDown, ChevronRight } from "lucide-react";
+import { Paperclip, Trash2, Search, ChevronDown, ChevronRight, Plus } from "lucide-react";
 import {
   Attachment,
   ClaimCategory,
@@ -16,6 +16,7 @@ interface ClaimsTableProps {
   onPreviewAttachment: (attachment: Attachment) => void;
   onStatusChange: (id: string, status: ClaimStatus) => void;
   onDeleteClaim: (id: string) => void;
+  onNewClaim?: () => void;
 }
 
 const CATEGORY_LABELS: Record<ClaimCategory, string> = {
@@ -59,6 +60,29 @@ function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "U";
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  const renderEmptyState = () => (
+    <div className="py-12 px-4 text-center">
+      <p className="text-sm font-medium text-slate-700">
+        No expense claims found
+      </p>
+      <p className="text-xs text-slate-500 mt-1">
+        {claims.length === 0
+          ? "Get started by submitting your first expense or mileage claim."
+          : "Try adjusting your search or filter criteria."}
+      </p>
+      {claims.length === 0 && onNewClaim && (
+        <button
+          type="button"
+          onClick={onNewClaim}
+          className="mt-4 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm hover:shadow active:scale-[0.98] inline-flex items-center gap-1.5 transition-all"
+        >
+          <Plus className="h-4 w-4 stroke-[2.5]" />
+          Submit Your First Claim
+        </button>
+      )}
+    </div>
+  );
+
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
@@ -68,6 +92,7 @@ export function ClaimsTable({
   onPreviewAttachment,
   onStatusChange,
   onDeleteClaim,
+  onNewClaim,
 }: ClaimsTableProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterCategory, setFilterCategory] = useState<string>("ALL");
@@ -199,7 +224,30 @@ export function ClaimsTable({
     const statusInfo = STATUS_BADGE[currentStatus] || STATUS_BADGE.SUBMITTED;
     const categoryLabel = CATEGORY_LABELS[claim.category] || claim.category;
 
-    return (
+    const renderEmptyState = () => (
+    <div className="py-12 px-4 text-center">
+      <p className="text-sm font-medium text-slate-700">
+        No expense claims found
+      </p>
+      <p className="text-xs text-slate-500 mt-1">
+        {claims.length === 0
+          ? "Get started by submitting your first expense or mileage claim."
+          : "Try adjusting your search or filter criteria."}
+      </p>
+      {claims.length === 0 && onNewClaim && (
+        <button
+          type="button"
+          onClick={onNewClaim}
+          className="mt-4 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm hover:shadow active:scale-[0.98] inline-flex items-center gap-1.5 transition-all"
+        >
+          <Plus className="h-4 w-4 stroke-[2.5]" />
+          Submit Your First Claim
+        </button>
+      )}
+    </div>
+  );
+
+  return (
       <tr key={claim.id} className="hover:bg-slate-50/80 transition-colors">
         <td className="py-3 px-4 whitespace-nowrap text-slate-600 tabular-nums align-top">
           {claim.date}
@@ -349,6 +397,29 @@ export function ClaimsTable({
     );
   };
 
+  const renderEmptyState = () => (
+    <div className="py-12 px-4 text-center">
+      <p className="text-sm font-medium text-slate-700">
+        No expense claims found
+      </p>
+      <p className="text-xs text-slate-500 mt-1">
+        {claims.length === 0
+          ? "Get started by submitting your first expense or mileage claim."
+          : "Try adjusting your search or filter criteria."}
+      </p>
+      {claims.length === 0 && onNewClaim && (
+        <button
+          type="button"
+          onClick={onNewClaim}
+          className="mt-4 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm hover:shadow active:scale-[0.98] inline-flex items-center gap-1.5 transition-all"
+        >
+          <Plus className="h-4 w-4 stroke-[2.5]" />
+          Submit Your First Claim
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <div className="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
       {/* Status Tabs & Filter Controls */}
@@ -358,7 +429,30 @@ export function ClaimsTable({
           {STATUS_TABS.map((tab) => {
             const isActive = filterStatus === tab.id;
             const count = countByStatus(tab.id);
-            return (
+            const renderEmptyState = () => (
+    <div className="py-12 px-4 text-center">
+      <p className="text-sm font-medium text-slate-700">
+        No expense claims found
+      </p>
+      <p className="text-xs text-slate-500 mt-1">
+        {claims.length === 0
+          ? "Get started by submitting your first expense or mileage claim."
+          : "Try adjusting your search or filter criteria."}
+      </p>
+      {claims.length === 0 && onNewClaim && (
+        <button
+          type="button"
+          onClick={onNewClaim}
+          className="mt-4 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm hover:shadow active:scale-[0.98] inline-flex items-center gap-1.5 transition-all"
+        >
+          <Plus className="h-4 w-4 stroke-[2.5]" />
+          Submit Your First Claim
+        </button>
+      )}
+    </div>
+  );
+
+  return (
               <button
                 key={tab.id}
                 type="button"
@@ -464,21 +558,35 @@ export function ClaimsTable({
       {/* Content: Grouped by Worker (Manager/Finance) OR Flat Table */}
       {isReviewer && groupByWorker ? (
         groupedByWorker.length === 0 ? (
-          <div className="py-12 px-4 text-center">
-            <p className="text-sm font-medium text-slate-700">
-              No expense claims found
-            </p>
-            <p className="text-xs text-slate-500 mt-1">
-              {claims.length === 0
-                ? 'Click "New Claim" above to submit an expense or mileage claim.'
-                : "Try adjusting your search or filter criteria."}
-            </p>
-          </div>
+          renderEmptyState()
         ) : (
           <div className="divide-y divide-slate-200">
             {groupedByWorker.map((group) => {
               const isCollapsed = Boolean(collapsedWorkers[group.email]);
-              return (
+              const renderEmptyState = () => (
+    <div className="py-12 px-4 text-center">
+      <p className="text-sm font-medium text-slate-700">
+        No expense claims found
+      </p>
+      <p className="text-xs text-slate-500 mt-1">
+        {claims.length === 0
+          ? "Get started by submitting your first expense or mileage claim."
+          : "Try adjusting your search or filter criteria."}
+      </p>
+      {claims.length === 0 && onNewClaim && (
+        <button
+          type="button"
+          onClick={onNewClaim}
+          className="mt-4 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm hover:shadow active:scale-[0.98] inline-flex items-center gap-1.5 transition-all"
+        >
+          <Plus className="h-4 w-4 stroke-[2.5]" />
+          Submit Your First Claim
+        </button>
+      )}
+    </div>
+  );
+
+  return (
                 <div key={group.email}>
                   {/* Worker Group Header */}
                   <button
@@ -599,18 +707,8 @@ export function ClaimsTable({
             <tbody className="divide-y divide-slate-200">
               {filteredClaims.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={isReviewer ? 10 : 8}
-                    className="py-12 px-4 text-center"
-                  >
-                    <p className="text-sm font-medium text-slate-700">
-                      No expense claims found
-                    </p>
-                    <p className="text-xs text-slate-500 mt-1">
-                      {claims.length === 0
-                        ? 'Click "New Claim" above to submit an expense or mileage claim.'
-                        : "Try adjusting your search or filter criteria."}
-                    </p>
+                  <td colSpan={isReviewer ? 10 : 8}>
+                    {renderEmptyState()}
                   </td>
                 </tr>
               ) : (

@@ -338,10 +338,10 @@ export default function Dashboard() {
               id="new-claim-btn"
               type="button"
               onClick={() => setIsModalOpen(true)}
-              className="px-3.5 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium shadow-sm inline-flex items-center gap-1.5 transition-colors"
+              className="px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm hover:shadow active:scale-[0.98] inline-flex items-center gap-2 transition-all"
             >
-              <Plus className="h-3.5 w-3.5" />
-              New Claim
+              <Plus className="h-4 w-4 stroke-[2.5]" />
+              New Expense Claim
             </button>
           </div>
         </div>
@@ -359,9 +359,21 @@ export default function Dashboard() {
             onPreviewAttachment={(att) => setPreviewAttachment(att)}
             onStatusChange={handleStatusChange}
             onDeleteClaim={handleDeleteClaim}
+            onNewClaim={() => setIsModalOpen(true)}
           />
         </section>
       </main>
+
+      {/* Mobile Floating Action Button */}
+      <button
+        type="button"
+        onClick={() => setIsModalOpen(true)}
+        aria-label="New Expense Claim"
+        className="sm:hidden fixed bottom-5 right-5 z-40 px-4 py-3 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-lg hover:shadow-xl active:scale-95 inline-flex items-center gap-2 transition-all"
+      >
+        <Plus className="h-4 w-4 stroke-[2.5]" />
+        New Claim
+      </button>
 
       {/* Claim Creation Modal */}
       <ClaimFormModal
