@@ -63,6 +63,53 @@ export function generateEmpCode(email: string, role: Role): string {
 export function getSessionFromRequest(
   request: NextRequest
 ): SessionUser | null {
+  // 1. Check external API key (for separate frontends like friday-v3)
+  const configuredKey = process.env.EXTERNAL_API_KEY?.trim();
+  if (configuredKey) {
+    const headerKey =
+      request.headers.get("x-api-key")?.trim() ||
+      request.headers
+        .get("authorization")
+        ?.replace(/^Bearer\s+/i, "")
+        .trim();
+
+    if (headerKey && headerKey === configuredKey) {
+      const extEmail = request.headers.get("x-user-email")?.trim().toLowerCase();
+      if (extEmail) {
+        const preset = DIRECTORY_ACCOUNTS.find(
+          (a) => a.email.toLowerCase() === extEmail
+        );
+        if (preset) return preset;
+
+        const rawRole = (
+          request.headers.get("x-user-role")?.trim().toUpperCase() || "EMPLOYEE"
+        ) as Role;
+        const role: Role =
+          rawRole === "MANAGER" || rawRole === "FINANCE" ? rawRole : "EMPLOYEE";
+        const name =
+          request.headers.get("x-user-name")?.trim() ||
+          extEmail.split("@")[0];
+
+        return {
+          name,
+          email: extEmail,
+          role,
+          empCode: generateEmpCode(extEmail, role),
+          department: "External",
+        };
+      }
+
+      // Default external service session has reviewer access
+      return {
+        name: "Friday Portal",
+        email: "friday-integration@company.com.my",
+        role: "FINANCE",
+        empCode: "EXT-0001",
+        department: "Finance",
+      };
+    }
+  }
+
   const loggedOut = request.cookies.get(LOGGED_OUT_COOKIE_NAME)?.value;
   if (loggedOut === "1") {
     return null;
