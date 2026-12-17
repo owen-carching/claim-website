@@ -20,6 +20,7 @@ interface ClaimsTableProps {
     rejectionReason?: string
   ) => void;
   onDeleteClaim: (id: string) => void;
+  onNewClaim?: () => void;
 }
 
 const CATEGORY_LABELS: Record<ClaimCategory, string> = {
@@ -72,6 +73,7 @@ export function ClaimsTable({
   onPreviewAttachment,
   onStatusChange,
   onDeleteClaim,
+  onNewClaim,
 }: ClaimsTableProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterCategory, setFilterCategory] = useState<string>("ALL");
@@ -374,6 +376,29 @@ export function ClaimsTable({
     );
   };
 
+  const renderEmptyState = () => (
+    <div className="py-12 px-4 text-center">
+      <p className="text-sm font-medium text-slate-700">
+        No expense claims found
+      </p>
+      <p className="text-xs text-slate-500 mt-1">
+        {claims.length === 0
+          ? "Get started by submitting your first expense or mileage claim."
+          : "Try adjusting your search or filter criteria."}
+      </p>
+      {claims.length === 0 && onNewClaim && (
+        <button
+          type="button"
+          onClick={onNewClaim}
+          className="mt-4 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm hover:shadow active:scale-[0.98] inline-flex items-center gap-1.5 transition-all"
+        >
+          <Plus className="h-4 w-4 stroke-[2.5]" />
+          Submit Your First Claim
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <div className="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
       {/* Status Tabs & Filter Controls */}
@@ -489,16 +514,7 @@ export function ClaimsTable({
       {/* Content: Grouped by Worker (Manager/Finance) OR Flat Table */}
       {isReviewer && groupByWorker ? (
         groupedByWorker.length === 0 ? (
-          <div className="py-12 px-4 text-center">
-            <p className="text-sm font-medium text-slate-700">
-              No expense claims found
-            </p>
-            <p className="text-xs text-slate-500 mt-1">
-              {claims.length === 0
-                ? 'Click "New Claim" above to submit an expense or mileage claim.'
-                : "Try adjusting your search or filter criteria."}
-            </p>
-          </div>
+          renderEmptyState()
         ) : (
           <div className="divide-y divide-slate-200">
             {groupedByWorker.map((group) => {
@@ -624,18 +640,8 @@ export function ClaimsTable({
             <tbody className="divide-y divide-slate-200">
               {filteredClaims.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={isReviewer ? 10 : 8}
-                    className="py-12 px-4 text-center"
-                  >
-                    <p className="text-sm font-medium text-slate-700">
-                      No expense claims found
-                    </p>
-                    <p className="text-xs text-slate-500 mt-1">
-                      {claims.length === 0
-                        ? 'Click "New Claim" above to submit an expense or mileage claim.'
-                        : "Try adjusting your search or filter criteria."}
-                    </p>
+                  <td colSpan={isReviewer ? 10 : 8}>
+                    {renderEmptyState()}
                   </td>
                 </tr>
               ) : (
