@@ -31,54 +31,20 @@ export const MALAYSIAN_BANKS = [
   "BSN",
 ] as const;
 
-export const DIRECTORY_ACCOUNTS: SessionUser[] = [
-  {
-    name: "Ahmad Faiz",
-    email: "ahmad.faiz@company.com.my",
-    role: "EMPLOYEE",
-    roleId: 4,
-    empCode: "EMP-0142",
-    department: "Operations",
-    bankName: "Maybank",
-    bankAccountNumber: "1140-8823-4910",
-    bankAccountHolder: "Ahmad Faiz Bin Razak",
-  },
-  {
-    name: "Nurul Aisyah",
-    email: "nurul.aisyah@company.com.my",
-    role: "EMPLOYEE",
-    roleId: 4,
-    empCode: "EMP-0189",
-    department: "Sales",
-    bankName: "CIMB Bank",
-    bankAccountNumber: "7614-2905-1182",
-    bankAccountHolder: "Nurul Aisyah Binti Ismail",
-  },
-  {
-    name: "Daniel Lim",
-    email: "daniel.lim@company.com.my",
-    role: "MANAGER",
-    roleId: 3,
-    empCode: "MGR-0024",
-    department: "Engineering",
-    bankName: "Public Bank",
-    bankAccountNumber: "4820-1934-5501",
-    bankAccountHolder: "Daniel Lim Wei Ming",
-  },
-  {
-    name: "Siti Rahmah",
-    email: "siti.rahmah@company.com.my",
-    role: "FINANCE",
-    roleId: 2,
-    empCode: "FIN-0008",
-    department: "Finance",
-    bankName: "RHB Bank",
-    bankAccountNumber: "2120-5591-0384",
-    bankAccountHolder: "Siti Rahmah Binti Hassan",
-  },
-];
+export const DIRECTORY_ACCOUNTS: SessionUser[] = [];
 
-export const DEFAULT_SESSION_USER: SessionUser = DIRECTORY_ACCOUNTS[0];
+export const DEFAULT_SESSION_USER: SessionUser = {
+  userId: "standalone-admin",
+  name: "Claims Console",
+  email: "admin@company.com.my",
+  role: "FINANCE",
+  roleId: 1,
+  empCode: "ADM-0001",
+  department: "Administration",
+  bankName: null,
+  bankAccountNumber: null,
+  bankAccountHolder: null,
+};
 
 export function toClientUser(session: SessionUser, dbId?: string): User {
   return {

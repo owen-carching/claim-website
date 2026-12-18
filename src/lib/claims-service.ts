@@ -1,5 +1,5 @@
 import { prisma } from "./db";
-import { DIRECTORY_ACCOUNTS, SessionUser } from "./accounts";
+import { SessionUser } from "./accounts";
 import {
   ClaimCategory,
   ClaimItem,
@@ -237,9 +237,6 @@ export function formatClaimItem(
   const itemEmail = (
     item.claimReport?.user?.email || viewerSession.email
   ).toLowerCase();
-  const preset = DIRECTORY_ACCOUNTS.find(
-    (a) => a.email.toLowerCase() === itemEmail
-  );
   const status = (item.claimReport?.status as ClaimStatus) || "SUBMITTED";
   const canViewBankDetails =
     viewerSession.roleId <= 3 ||
@@ -287,17 +284,13 @@ export function formatClaimItem(
     userName: item.claimReport?.user?.name || viewerSession.name,
     userEmail: itemEmail,
     userBankName: canViewBankDetails
-      ? item.claimReport?.user?.bankName ?? preset?.bankName ?? null
+      ? item.claimReport?.user?.bankName ?? null
       : undefined,
     userBankAccountNumber: canViewBankDetails
-      ? item.claimReport?.user?.bankAccountNumber ??
-        preset?.bankAccountNumber ??
-        null
+      ? item.claimReport?.user?.bankAccountNumber ?? null
       : undefined,
     userBankAccountHolder: canViewBankDetails
-      ? item.claimReport?.user?.bankAccountHolder ??
-        preset?.bankAccountHolder ??
-        null
+      ? item.claimReport?.user?.bankAccountHolder ?? null
       : undefined,
     attachments,
     receiptUrl: attachments.length > 0 ? `/api/claims/${item.id}/receipt` : null,

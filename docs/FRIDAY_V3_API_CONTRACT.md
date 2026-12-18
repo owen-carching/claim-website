@@ -189,6 +189,21 @@ Strictly for Manager+ (`roleId <= 3`).
 - `PATCH` body: partial `{ name, description, isMileage, isActive, sortOrder }`
 - `DELETE`: soft-deletes (`isActive = false`) so existing claims retain their historical `categoryName`.
 
+### `GET /api/users/bank-details` & `PATCH /api/users/bank-details`
+View and update payout bank details (`roleId <= 4`).
+- `GET`: returns the caller's saved bank details. Manager+ (`roleId <= 3`) may pass `?email=...` to fetch another employee's bank details.
+- `PATCH` body: `{ "bankName": "Maybank", "bankAccountNumber": "1140-...", "bankAccountHolder": "...", "targetEmail"?: "...", "targetName"?: "..." }` (`targetEmail` for another employee requires Manager+ `roleId <= 3`).
+
+### `POST /api/upload`
+Uploads a supporting receipt (`JPG`, `PNG`, `PDF` up to 5 MB) as `multipart/form-data` with field `file`.
+- **Response (`200`):** `{ "success": true, "file": { "id": "...", "fileName": "...", "fileUrl": "data:...", "fileType": "image/png", "fileSize": 153420 } }`
+- Pass `[file]` in the `attachments` array of `POST /api/claims` or `PATCH /api/claims/:id`.
+
+### `GET /api/geocode?q=...` & `POST /api/calculate-distance`
+Malaysian address autocomplete and OSRM/Haversine driving distance calculation.
+- `GET /api/geocode?q=Mid+Valley` returns an array of `{ place_id, display_name, lat, lon }`.
+- `POST /api/calculate-distance` body `{ originLat, originLng, destLat, destLng, isRoundTrip, ratePerKm }` returns `{ success, distanceKm, oneWayDistanceKm, isRoundTrip, ratePerKm, totalAmount, durationMinutes }`.
+
 ---
 
 ## 4. `friday-v3` Axios Client Example

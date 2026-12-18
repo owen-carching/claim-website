@@ -1,58 +1,14 @@
-import crypto from "crypto";
 import { NextRequest } from "next/server";
 import { FridayRoleId, Role } from "./types";
 import {
   DEFAULT_SESSION_USER,
-  DIRECTORY_ACCOUNTS,
   SessionUser,
   toClientUser,
 } from "./accounts";
 import { FRIDAY_ROLES, parseRoleId, roleIdToLegacyRole } from "./rbac";
 
-export { DEFAULT_SESSION_USER, DIRECTORY_ACCOUNTS, toClientUser };
+export { DEFAULT_SESSION_USER, toClientUser };
 export type { SessionUser };
-
-export const SESSION_COOKIE_NAME = "payback_session";
-export const LOGGED_OUT_COOKIE_NAME = "payback_logged_out";
-
-const SESSION_SECRET =
-  process.env.SESSION_SECRET || "payback-corporate-claims-secret-key-2026";
-
-function signPayload(payloadBase64: string): string {
-  return crypto
-    .createHmac("sha256", SESSION_SECRET)
-    .update(payloadBase64)
-    .digest("base64url");
-}
-
-export function encodeSessionToken(user: SessionUser): string {
-  const payloadBase64 = Buffer.from(JSON.stringify(user), "utf-8").toString(
-    "base64url"
-  );
-  const sig = signPayload(payloadBase64);
-  return `${payloadBase64}.${sig}`;
-}
-
-export function decodeSessionToken(token: string): SessionUser | null {
-  try {
-    const parts = token.split(".");
-    if (parts.length !== 2) return null;
-    const [payloadBase64, sig] = parts;
-    const expectedSig = signPayload(payloadBase64);
-    if (sig !== expectedSig) return null;
-    const parsed = JSON.parse(
-      Buffer.from(payloadBase64, "base64url").toString("utf-8")
-    );
-    if (!parsed?.email || !parsed?.name || !parsed?.role) return null;
-    const roleId = parseRoleId(parsed.roleId, parsed.role);
-    return {
-      ...parsed,
-      roleId,
-    } as SessionUser;
-  } catch {
-    return null;
-  }
-}
 
 export function generateEmpCode(email: string, role: Role): string {
   const prefix =
@@ -108,7 +64,7 @@ export function getSessionFromRequest(
     }
   }
 
-  // Handle external microservice identity headers (friday-v3)
+  // Build identity directly from friday-v3 headers
   if (isExternalContext && (!configuredKey || headerKey === configuredKey)) {
     const extEmail = request.headers
       .get("x-user-email")
@@ -119,17 +75,11 @@ export function getSessionFromRequest(
     const rawRole = request.headers.get("x-user-role")?.trim();
 
     if (extEmail) {
-      const preset = DIRECTORY_ACCOUNTS.find(
-        (a) => a.email.toLowerCase() === extEmail
-      );
       const explicitRoleId: FridayRoleId =
-        rawRoleId || rawRole
-          ? parseRoleId(rawRoleId, rawRole)
-          : preset?.roleId ?? 4;
+        rawRoleId || rawRole ? parseRoleId(rawRoleId, rawRole) : 4;
       const role = roleIdToLegacyRole(explicitRoleId);
       const name =
         request.headers.get("x-user-name")?.trim() ||
-        preset?.name ||
         extEmail.split("@")[0];
 
       return {
@@ -138,15 +88,14 @@ export function getSessionFromRequest(
         email: extEmail,
         role,
         roleId: explicitRoleId,
-        empCode: preset?.empCode || generateEmpCode(extEmail, role),
-        department: preset?.department || FRIDAY_ROLES[explicitRoleId],
-        bankName: preset?.bankName ?? null,
-        bankAccountNumber: preset?.bankAccountNumber ?? null,
-        bankAccountHolder: preset?.bankAccountHolder ?? null,
+        empCode: generateEmpCode(extEmail, role),
+        department: FRIDAY_ROLES[explicitRoleId],
+        bankName: null,
+        bankAccountNumber: null,
+        bankAccountHolder: null,
       };
     }
 
-    // Valid service key without x-user-email header (allows explicit x-user-role-id, else defaults to Admin 2)
     if (headerKey || rawRoleId || rawRole) {
       const roleId: FridayRoleId =
         rawRoleId || rawRole ? parseRoleId(rawRoleId, rawRole) : 2;
@@ -159,19 +108,11 @@ export function getSessionFromRequest(
         roleId,
         empCode: "EXT-0001",
         department: FRIDAY_ROLES[roleId],
+        bankName: null,
+        bankAccountNumber: null,
+        bankAccountHolder: null,
       };
     }
-  }
-
-  const loggedOut = request.cookies.get(LOGGED_OUT_COOKIE_NAME)?.value;
-  if (loggedOut === "1") {
-    return null;
-  }
-
-  const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-  if (token) {
-    const decoded = decodeSessionToken(token);
-    if (decoded) return decoded;
   }
 
   return DEFAULT_SESSION_USER;

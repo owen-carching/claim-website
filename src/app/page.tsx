@@ -9,18 +9,12 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
-import { LoginView } from "@/components/LoginView";
 import { KpiCards } from "@/components/KpiCards";
 import { ClaimsTable } from "@/components/ClaimsTable";
 import { ClaimFormModal } from "@/components/ClaimFormModal";
 import { EvidencePreviewModal } from "@/components/EvidencePreviewModal";
 import { BankDetailsModal } from "@/components/BankDetailsModal";
-import {
-  DEFAULT_SESSION_USER,
-  DIRECTORY_ACCOUNTS,
-  SessionUser,
-  toClientUser,
-} from "@/lib/accounts";
+import { DEFAULT_SESSION_USER, toClientUser } from "@/lib/accounts";
 import {
   Attachment,
   ClaimItem,
@@ -38,11 +32,7 @@ const INITIAL_KPIS: KpiSummary = {
 };
 
 export default function Dashboard() {
-  const [user, setUser] = useState<User | null>(
-    toClientUser(DEFAULT_SESSION_USER)
-  );
-  const [accounts, setAccounts] = useState<SessionUser[]>(DIRECTORY_ACCOUNTS);
-  const [authChecked, setAuthChecked] = useState(false);
+  const [user, setUser] = useState<User>(toClientUser(DEFAULT_SESSION_USER));
 
   const [claims, setClaims] = useState<ClaimItem[]>([]);
   const [kpis, setKpis] = useState<KpiSummary>(INITIAL_KPIS);
@@ -68,12 +58,6 @@ export default function Dashboard() {
     try {
       setIsLoading(true);
       const res = await fetch("/api/claims", { cache: "no-store" });
-      if (res.status === 401) {
-        setUser(null);
-        setClaims([]);
-        setKpis(INITIAL_KPIS);
-        return;
-      }
       if (res.ok) {
         const data = await res.json();
         setClaims(data.claims || []);
@@ -95,56 +79,9 @@ export default function Dashboard() {
     }
   }, []);
 
-  const fetchSession = useCallback(async () => {
-    try {
-      const res = await fetch("/api/auth/session", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.accounts) setAccounts(data.accounts);
-        if (data.authenticated && data.user) {
-          setUser(data.user);
-        } else {
-          setUser(null);
-        }
-      }
-    } catch (err) {
-      console.error("Session check error:", err);
-    } finally {
-      setAuthChecked(true);
-    }
-  }, []);
-
   useEffect(() => {
-    fetchSession();
-  }, [fetchSession]);
-
-  useEffect(() => {
-    if (user) {
-      fetchClaims();
-    }
-  }, [user, fetchClaims]);
-
-  const handleSwitchAccount = async (email: string) => {
-    const res = await fetch("/api/auth/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setUser(data.user);
-      showNotification("success", `Signed in as ${data.user.name}.`);
-    } else {
-      showNotification("error", "Could not switch account.");
-    }
-  };
-
-  const handleSignOut = async () => {
-    await fetch("/api/auth/session", { method: "DELETE" });
-    setUser(null);
-    setClaims([]);
-    setKpis(INITIAL_KPIS);
-  };
+    fetchClaims();
+  }, [fetchClaims]);
 
   const handleStatusChange = async (
     id: string,
@@ -247,34 +184,13 @@ export default function Dashboard() {
     URL.revokeObjectURL(url);
   };
 
-  // Show corporate login screen when signed out
-  if (authChecked && !user) {
-    return (
-      <LoginView
-        accounts={accounts}
-        onAuthenticated={(loggedInUser) => {
-          setUser(loggedInUser);
-          fetchSession();
-          showNotification("success", `Signed in as ${loggedInUser.name}.`);
-        }}
-      />
-    );
-  }
-
-  const activeUser = user || toClientUser(DEFAULT_SESSION_USER);
+  const activeUser = user;
   const isReviewer =
     activeUser.role === "MANAGER" || activeUser.role === "FINANCE";
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      <Navbar
-        user={activeUser}
-        accounts={accounts}
-        onSwitchAccount={handleSwitchAccount}
-        onOpenBankDetails={() => setIsBankModalOpen(true)}
-        onSignInAnother={handleSignOut}
-        onSignOut={handleSignOut}
-      />
+      <Navbar />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         {/* Toast Notification */}
@@ -420,7 +336,6 @@ export default function Dashboard() {
           ) {
             setUser(updatedUser);
           }
-          fetchSession();
           fetchClaims();
           showNotification(
             "success",
@@ -433,9 +348,7 @@ export default function Dashboard() {
       <footer className="border-t border-slate-200 bg-white mt-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
           <span>Payback Expense Management</span>
-          <span>
-            Signed in as {activeUser.name} ({activeUser.email})
-          </span>
+          <span>Claims Microservice Console</span>
         </div>
       </footer>
     </div>

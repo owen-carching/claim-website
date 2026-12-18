@@ -50,7 +50,7 @@ export function BankDetailsModal({
 
     setIsSaving(true);
     try {
-      const res = await fetch("/api/auth/session", {
+      const res = await fetch("/api/users/bank-details", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -63,9 +63,11 @@ export function BankDetailsModal({
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "Failed to update bank details.");
+        throw new Error(
+          data.message || data.error || "Failed to update bank details."
+        );
       }
-      onSaved(data.user);
+      onSaved(data.user || data.data);
       onClose();
     } catch (err: unknown) {
       setError(
