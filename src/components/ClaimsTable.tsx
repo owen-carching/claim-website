@@ -21,6 +21,13 @@ interface ClaimsTableProps {
   ) => void;
   onDeleteClaim: (id: string) => void;
   onNewClaim?: () => void;
+  onEditWorkerBank?: (worker: {
+    email: string;
+    name: string;
+    bankName?: string | null;
+    bankAccountNumber?: string | null;
+    bankAccountHolder?: string | null;
+  }) => void;
 }
 
 const CATEGORY_LABELS: Record<ClaimCategory, string> = {
@@ -74,6 +81,7 @@ export function ClaimsTable({
   onStatusChange,
   onDeleteClaim,
   onNewClaim,
+  onEditWorkerBank,
 }: ClaimsTableProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterCategory, setFilterCategory] = useState<string>("ALL");
@@ -549,10 +557,17 @@ export function ClaimsTable({
               return (
                 <div key={group.email}>
                   {/* Worker Group Header */}
-                  <button
-                    type="button"
+                  <div
+                    role="button"
+                    tabIndex={0}
                     onClick={() => toggleWorkerCollapse(group.email)}
-                    className="w-full px-4 py-3 bg-slate-50 hover:bg-slate-100/80 transition-colors flex flex-wrap items-center justify-between gap-3 text-left"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        toggleWorkerCollapse(group.email);
+                      }
+                    }}
+                    className="w-full px-4 py-3 bg-slate-50 hover:bg-slate-100/80 transition-colors flex flex-wrap items-center justify-between gap-3 text-left cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       {isCollapsed ? (
@@ -564,9 +579,29 @@ export function ClaimsTable({
                         {getInitials(group.name)}
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-slate-900 truncate">
-                          {group.name}
-                        </p>
+                        {onEditWorkerBank ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onEditWorkerBank({
+                                email: group.email,
+                                name: group.name,
+                                bankName: group.bankName,
+                                bankAccountNumber: group.bankAccountNumber,
+                                bankAccountHolder: group.bankAccountHolder,
+                              });
+                            }}
+                            title={`Edit ${group.name}'s bank details`}
+                            className="text-xs font-semibold text-slate-900 hover:text-blue-600 hover:underline truncate block text-left"
+                          >
+                            {group.name}
+                          </button>
+                        ) : (
+                          <p className="text-xs font-semibold text-slate-900 truncate">
+                            {group.name}
+                          </p>
+                        )}
                         <p className="text-[11px] text-slate-500 truncate">
                           {group.email}
                           {group.bankName && group.bankAccountNumber ? (
@@ -601,7 +636,7 @@ export function ClaimsTable({
                         })}
                       </span>
                     </div>
-                  </button>
+                  </div>
 
                   {/* Worker's Claims Table */}
                   {!isCollapsed && (

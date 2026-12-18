@@ -54,6 +54,8 @@ export function BankDetailsModal({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          targetEmail: user.email,
+          targetName: user.name,
           bankName: bankName.trim(),
           bankAccountNumber: bankAccountNumber.trim(),
           bankAccountHolder: bankAccountHolder.trim() || user.name,
@@ -82,7 +84,7 @@ export function BankDetailsModal({
           <div className="flex items-center gap-2">
             <Landmark className="h-4 w-4 text-slate-600" />
             <h2 className="text-base font-semibold text-slate-900">
-              Payout Bank Details
+              Payout Bank Details{user.name ? ` — ${user.name}` : ""}
             </h2>
           </div>
           <button

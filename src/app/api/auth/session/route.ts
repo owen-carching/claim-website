@@ -271,8 +271,34 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json();
     const bankName = String(body.bankName || "").trim();
     const bankAccountNumber = String(body.bankAccountNumber || "").trim();
+    const requestedEmail =
+      typeof body.targetEmail === "string"
+        ? body.targetEmail.trim().toLowerCase()
+        : "";
+    const isEditingOther =
+      Boolean(requestedEmail) &&
+      requestedEmail !== session.email.toLowerCase();
+
+    if (
+      isEditingOther &&
+      session.role !== "MANAGER" &&
+      session.role !== "FINANCE"
+    ) {
+      return NextResponse.json(
+        { error: "Only Manager or Finance can update another employee's bank details." },
+        { status: 403 }
+      );
+    }
+
+    const targetEmail = isEditingOther
+      ? requestedEmail
+      : session.email.toLowerCase();
+    const targetName =
+      isEditingOther && typeof body.targetName === "string" && body.targetName.trim()
+        ? body.targetName.trim()
+        : session.name;
     const bankAccountHolder = String(
-      body.bankAccountHolder || session.name
+      body.bankAccountHolder || targetName
     ).trim();
 
     if (!bankName || !bankAccountNumber) {
@@ -282,37 +308,61 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    const updatedSession: SessionUser = {
-      ...session,
-      bankName,
-      bankAccountNumber,
-      bankAccountHolder,
-    };
-
     let dbId: string | undefined;
+    let targetRole: Role = session.role;
     if (isDbAvailable()) {
       try {
         const upserted = await prisma.user.upsert({
-          where: { email: session.email.toLowerCase() },
+          where: { email: targetEmail },
           update: {
             bankName,
             bankAccountNumber,
             bankAccountHolder,
           },
           create: {
-            name: session.name,
-            email: session.email.toLowerCase(),
-            role: session.role as PrismaRole,
+            name: targetName,
+            email: targetEmail,
+            role: (isEditingOther ? "EMPLOYEE" : session.role) as PrismaRole,
             bankName,
             bankAccountNumber,
             bankAccountHolder,
           },
         });
         dbId = upserted.id;
+        targetRole = (upserted.role as Role) || targetRole;
       } catch {
         markDbOffline();
       }
     }
+
+    if (isEditingOther) {
+      const targetSession: SessionUser = {
+        name: targetName,
+        email: targetEmail,
+        role: targetRole,
+        empCode: generateEmpCode(targetEmail, targetRole),
+        department:
+          targetRole === "FINANCE"
+            ? "Finance"
+            : targetRole === "MANAGER"
+            ? "Management"
+            : "General",
+        bankName,
+        bankAccountNumber,
+        bankAccountHolder,
+      };
+      return NextResponse.json({
+        success: true,
+        user: toClientUser(targetSession, dbId),
+      });
+    }
+
+    const updatedSession: SessionUser = {
+      ...session,
+      bankName,
+      bankAccountNumber,
+      bankAccountHolder,
+    };
 
     const token = encodeSessionToken(updatedSession);
     const response = NextResponse.json({

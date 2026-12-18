@@ -49,6 +49,7 @@ export default function Dashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isBankModalOpen, setIsBankModalOpen] = useState(false);
+  const [bankEditUser, setBankEditUser] = useState<User | null>(null);
   const [previewAttachment, setPreviewAttachment] = useState<Attachment | null>(
     null
   );
@@ -372,6 +373,19 @@ export default function Dashboard() {
             onPreviewAttachment={(att) => setPreviewAttachment(att)}
             onStatusChange={handleStatusChange}
             onDeleteClaim={handleDeleteClaim}
+            onNewClaim={() => setIsModalOpen(true)}
+            onEditWorkerBank={(worker) => {
+              setBankEditUser({
+                id: worker.email,
+                name: worker.name,
+                email: worker.email,
+                role: "EMPLOYEE",
+                bankName: worker.bankName ?? null,
+                bankAccountNumber: worker.bankAccountNumber ?? null,
+                bankAccountHolder: worker.bankAccountHolder ?? worker.name,
+              });
+              setIsBankModalOpen(true);
+            }}
           />
         </section>
       </main>
@@ -395,13 +409,23 @@ export default function Dashboard() {
       {/* Payout Bank Details Modal */}
       <BankDetailsModal
         isOpen={isBankModalOpen}
-        user={activeUser}
-        onClose={() => setIsBankModalOpen(false)}
+        user={bankEditUser || activeUser}
+        onClose={() => {
+          setIsBankModalOpen(false);
+          setBankEditUser(null);
+        }}
         onSaved={(updatedUser) => {
-          setUser(updatedUser);
+          if (
+            updatedUser.email.toLowerCase() === activeUser.email.toLowerCase()
+          ) {
+            setUser(updatedUser);
+          }
           fetchSession();
           fetchClaims();
-          showNotification("success", "Payout bank details saved.");
+          showNotification(
+            "success",
+            `Updated bank details for ${updatedUser.name}.`
+          );
         }}
       />
 
