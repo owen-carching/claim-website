@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
-import { Paperclip, Trash2, Search, ChevronDown, ChevronRight, Plus, X } from "lucide-react";
+import { Paperclip, Trash2, Search, ChevronDown, ChevronRight, Plus, X, FileText } from "lucide-react";
 import {
   Attachment,
   ClaimCategory,
@@ -271,19 +271,46 @@ export function ClaimsTable({
         </td>
 
         <td className="py-3 px-4 whitespace-nowrap align-top">
-          {claim.attachments && claim.attachments.length > 0 ? (
-            <button
-              type="button"
-              data-testid="preview-evidence-btn"
-              onClick={() => onPreviewAttachment(claim.attachments![0])}
-              className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800 hover:underline font-medium"
-            >
-              <Paperclip className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate max-w-[120px]">
-                {claim.attachments[0].fileName}
-              </span>
-            </button>
-          ) : (
+          {claim.attachments && claim.attachments.length > 0 ? (() => {
+            const att = claim.attachments[0];
+            const isPdf =
+              att.fileType === "application/pdf" ||
+              att.fileName.toLowerCase().endsWith(".pdf");
+            return (
+              <button
+                type="button"
+                data-testid="preview-evidence-btn"
+                onClick={() => onPreviewAttachment(att)}
+                className="group inline-flex items-center gap-2 text-left text-blue-600 hover:text-blue-800 font-medium"
+                title={`Preview ${att.fileName}`}
+              >
+                {isPdf ? (
+                  <span className="h-8 w-8 rounded border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0 text-slate-500 group-hover:border-blue-300">
+                    <FileText className="h-4 w-4" />
+                  </span>
+                ) : (
+                  <span className="h-8 w-8 rounded border border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center shrink-0 group-hover:border-blue-300">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={att.fileUrl}
+                      alt={att.fileName}
+                      loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                        const fallback = e.currentTarget.nextElementSibling as HTMLElement | null;
+                        if (fallback) fallback.style.display = "inline-flex";
+                      }}
+                      className="h-full w-full object-cover"
+                    />
+                    <Paperclip className="h-3.5 w-3.5 text-slate-400 hidden" />
+                  </span>
+                )}
+                <span className="truncate max-w-[110px] group-hover:underline">
+                  {att.fileName}
+                </span>
+              </button>
+            );
+          })() : (
             <span className="text-slate-400">&mdash;</span>
           )}
         </td>
