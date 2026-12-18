@@ -109,6 +109,21 @@ export async function DELETE(
       );
     }
 
+    const permanent =
+      request.nextUrl.searchParams.get("permanent")?.toLowerCase() === "true";
+
+    if (permanent) {
+      await prisma.expenseCategory.delete({
+        where: { id },
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: "Category permanently deleted",
+        deletedId: id,
+      });
+    }
+
     const deactivated = await prisma.expenseCategory.update({
       where: { id },
       data: { isActive: false },

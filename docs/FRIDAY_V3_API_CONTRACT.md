@@ -186,8 +186,8 @@ Lists active categories (`roleId <= 4`). Pass `?includeInactive=true` (Manager+ 
 ### `POST /api/claim-categories`, `PATCH /api/claim-categories/:id`, `DELETE /api/claim-categories/:id`
 Strictly for Manager+ (`roleId <= 3`).
 - `POST` body: `{ "name": "Entertainment", "code": "ENTERTAINMENT", "description": "...", "isMileage": false, "sortOrder": 10 }`
-- `PATCH` body: partial `{ name, description, isMileage, isActive, sortOrder }`
-- `DELETE`: soft-deletes (`isActive = false`) so existing claims retain their historical `categoryName`.
+- `PATCH` body: partial `{ name, description, isMileage, isActive, sortOrder }` (use `{ isActive: false }` / `{ isActive: true }` to disable/re-enable)
+- `DELETE`: soft-deletes (`isActive = false`) by default so existing claims retain their historical `categoryName`. Pass `?permanent=true` to permanently delete the category row (`ClaimItem.categoryId` is set to `null`).
 
 ### `GET /api/users/bank-details` & `PATCH /api/users/bank-details`
 View and update payout bank details (`roleId <= 4`).
