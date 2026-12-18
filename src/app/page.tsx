@@ -152,7 +152,7 @@ export default function Dashboard() {
     rejectionReason?: string
   ) => {
     try {
-      const res = await fetch(`/api/claims/${id}`, {
+      const res = await fetch(`/api/claims/${id}/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status, rejectionReason }),
@@ -163,7 +163,7 @@ export default function Dashboard() {
         setClaims((prev) =>
           prev.map((c) =>
             c.id === id
-              ? {
+              ? data.claim || {
                   ...c,
                   status,
                   rejectionReason:
@@ -177,7 +177,7 @@ export default function Dashboard() {
         const errData = await res.json().catch(() => null);
         showNotification(
           "error",
-          errData?.error || "Could not update claim status."
+          errData?.message || errData?.error || "Could not update claim status."
         );
       }
     } catch {

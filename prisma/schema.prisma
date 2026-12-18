@@ -17,6 +17,7 @@ enum ClaimStatus {
   SUBMITTED
   APPROVED
   REJECTED
+  PAID
 }
 
 enum ClaimCategory {
@@ -48,17 +49,34 @@ model ClaimReport {
   title           String
   status          ClaimStatus @default(SUBMITTED)
   rejectionReason String?
+  reviewedBy      String?
+  reviewedAt      DateTime?
   totalAmount     Float       @default(0.0)
   items       ClaimItem[]
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 }
 
+model ExpenseCategory {
+  id          String      @id @default(cuid())
+  code        String      @unique
+  name        String
+  description String?
+  isMileage   Boolean     @default(false)
+  isActive    Boolean     @default(true)
+  sortOrder   Int         @default(0)
+  claims      ClaimItem[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
 model ClaimItem {
-  id            String        @id @default(cuid())
+  id            String           @id @default(cuid())
   claimReportId String
-  claimReport   ClaimReport   @relation(fields: [claimReportId], references: [id], onDelete: Cascade)
+  claimReport   ClaimReport      @relation(fields: [claimReportId], references: [id], onDelete: Cascade)
   category      ClaimCategory
+  categoryId    String?
+  categoryRef   ExpenseCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   title         String
   date          DateTime
   originName    String?

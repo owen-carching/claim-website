@@ -11,6 +11,7 @@ import {
   toClientUser,
 } from "@/lib/auth";
 import { Role } from "@/lib/types";
+import { parseRoleId } from "@/lib/rbac";
 import { Role as PrismaRole } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -60,6 +61,7 @@ export async function GET(request: NextRequest) {
             name: dbUser.name,
             email: dbUser.email,
             role,
+            roleId: parseRoleId(undefined, role),
             empCode: generateEmpCode(dbUser.email, role),
             department:
               role === "FINANCE"
@@ -188,6 +190,7 @@ export async function POST(request: NextRequest) {
         name: derivedName || "Staff Member",
         email: rawEmail,
         role,
+        roleId: parseRoleId(undefined, role),
         empCode: preset?.empCode || generateEmpCode(rawEmail, role),
         department:
           preset?.department ||
@@ -340,6 +343,7 @@ export async function PATCH(request: NextRequest) {
         name: targetName,
         email: targetEmail,
         role: targetRole,
+        roleId: parseRoleId(undefined, targetRole),
         empCode: generateEmpCode(targetEmail, targetRole),
         department:
           targetRole === "FINANCE"

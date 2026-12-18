@@ -1,9 +1,11 @@
-import { Role, User } from "./types";
+import { FridayRoleId, Role, User } from "./types";
 
 export interface SessionUser {
+  userId?: string;
   name: string;
   email: string;
   role: Role;
+  roleId: FridayRoleId;
   empCode: string;
   department: string;
   bankName?: string | null;
@@ -34,6 +36,7 @@ export const DIRECTORY_ACCOUNTS: SessionUser[] = [
     name: "Ahmad Faiz",
     email: "ahmad.faiz@company.com.my",
     role: "EMPLOYEE",
+    roleId: 4,
     empCode: "EMP-0142",
     department: "Operations",
     bankName: "Maybank",
@@ -44,6 +47,7 @@ export const DIRECTORY_ACCOUNTS: SessionUser[] = [
     name: "Nurul Aisyah",
     email: "nurul.aisyah@company.com.my",
     role: "EMPLOYEE",
+    roleId: 4,
     empCode: "EMP-0189",
     department: "Sales",
     bankName: "CIMB Bank",
@@ -54,6 +58,7 @@ export const DIRECTORY_ACCOUNTS: SessionUser[] = [
     name: "Daniel Lim",
     email: "daniel.lim@company.com.my",
     role: "MANAGER",
+    roleId: 3,
     empCode: "MGR-0024",
     department: "Engineering",
     bankName: "Public Bank",
@@ -64,6 +69,7 @@ export const DIRECTORY_ACCOUNTS: SessionUser[] = [
     name: "Siti Rahmah",
     email: "siti.rahmah@company.com.my",
     role: "FINANCE",
+    roleId: 2,
     empCode: "FIN-0008",
     department: "Finance",
     bankName: "RHB Bank",
@@ -76,10 +82,11 @@ export const DEFAULT_SESSION_USER: SessionUser = DIRECTORY_ACCOUNTS[0];
 
 export function toClientUser(session: SessionUser, dbId?: string): User {
   return {
-    id: dbId || session.email,
+    id: dbId || session.userId || session.email,
     name: session.name,
     email: session.email,
     role: session.role,
+    roleId: session.roleId,
     empCode: session.empCode,
     department: session.department,
     bankName: session.bankName ?? null,

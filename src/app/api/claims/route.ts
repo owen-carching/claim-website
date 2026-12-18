@@ -1,113 +1,53 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSessionFromRequest } from "@/lib/auth";
-import { DIRECTORY_ACCOUNTS } from "@/lib/accounts";
 import { handlePrismaError } from "@/lib/prisma-error";
 import { computeKpis } from "@/lib/kpis";
 import {
-  Attachment,
-  ClaimCategory,
-  ClaimItem,
-  ClaimStatus,
-} from "@/lib/types";
+  forbiddenResponse,
+  hasMinRole,
+  parseRoleId,
+  roleIdToLegacyRole,
+  unauthorizedResponse,
+} from "@/lib/rbac";
 import {
-  ClaimCategory as PrismaClaimCategory,
-  Role as PrismaRole,
-} from "@prisma/client";
+  fetchClaimsForSession,
+  formatClaimItem,
+  resolveCategoryInput,
+} from "@/lib/claims-service";
+import { Attachment } from "@/lib/types";
+import { Role as PrismaRole } from "@prisma/client";
 
 const DEFAULT_KM_RATE = Number(process.env.NEXT_PUBLIC_DEFAULT_KM_RATE) || 0.6;
 
 export async function GET(request: NextRequest) {
   const session = getSessionFromRequest(request);
   if (!session) {
-    return NextResponse.json(
-      { error: "Authentication required" },
-      { status: 401 }
-    );
+    return unauthorizedResponse();
+  }
+  if (!hasMinRole(session.roleId, 4)) {
+    return forbiddenResponse("Guest accounts cannot access expense claims.");
   }
 
   try {
-    const isReviewer =
-      session.role === "MANAGER" || session.role === "FINANCE";
-
-    const items = await prisma.claimItem.findMany({
-      where: isReviewer
-        ? undefined
-        : {
-            claimReport: {
-              user: {
-                email: session.email.toLowerCase(),
-              },
-            },
-          },
-      include: {
-        attachments: true,
-        claimReport: {
-          include: {
-            user: true,
-          },
-        },
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
-
-    const claims: ClaimItem[] = items.map((item) => {
-      const itemEmail = (
-        item.claimReport?.user?.email || session.email
-      ).toLowerCase();
-      const preset = DIRECTORY_ACCOUNTS.find(
-        (a) => a.email.toLowerCase() === itemEmail
-      );
-
-      return {
-        id: item.id,
-        claimReportId: item.claimReportId,
-        category: item.category as ClaimCategory,
-        title: item.title,
-        date: item.date.toISOString().split("T")[0],
-        originName: item.originName,
-        destName: item.destName,
-        distanceKm: item.distanceKm,
-        ratePerKm: item.ratePerKm,
-        isRoundTrip: item.isRoundTrip,
-        amount: item.amount,
-        notes: item.notes,
-        status: (item.claimReport?.status as ClaimStatus) || "SUBMITTED",
-      rejectionReason: item.claimReport?.rejectionReason ?? null,
-        userName: item.claimReport?.user?.name || session.name,
-        userEmail: itemEmail,
-        userBankName:
-          item.claimReport?.user?.bankName ?? preset?.bankName ?? null,
-        userBankAccountNumber:
-          item.claimReport?.user?.bankAccountNumber ??
-          preset?.bankAccountNumber ??
-          null,
-        userBankAccountHolder:
-          item.claimReport?.user?.bankAccountHolder ??
-          preset?.bankAccountHolder ??
-          null,
-        attachments: item.attachments.map((a) => ({
-          id: a.id,
-          claimItemId: a.claimItemId,
-          fileName: a.fileName,
-          fileUrl: a.fileUrl,
-          fileType: a.fileType,
-          fileSize: a.fileSize,
-          createdAt: a.createdAt.toISOString(),
-        })),
-        createdAt: item.createdAt.toISOString(),
-        updatedAt: item.updatedAt.toISOString(),
-      };
+    const { searchParams } = request.nextUrl;
+    const claims = await fetchClaimsForSession(session, {
+      status: searchParams.get("status"),
+      categoryId:
+        searchParams.get("categoryId") || searchParams.get("category"),
+      workerEmail: searchParams.get("workerEmail"),
+      userId: searchParams.get("userId"),
+      search: searchParams.get("search"),
     });
 
     const kpis = computeKpis(claims);
 
     return NextResponse.json({
       success: true,
+      data: claims,
       claims,
       kpis,
+      summary: kpis,
     });
   } catch (error: unknown) {
     return handlePrismaError(error);
@@ -117,16 +57,17 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const session = getSessionFromRequest(request);
   if (!session) {
-    return NextResponse.json(
-      { error: "Authentication required" },
-      { status: 401 }
-    );
+    return unauthorizedResponse();
+  }
+  if (!hasMinRole(session.roleId, 4)) {
+    return forbiddenResponse("Guest accounts cannot submit expense claims.");
   }
 
   try {
     const body = await request.json();
     const {
       category,
+      categoryId,
       title,
       date,
       originName,
@@ -137,11 +78,19 @@ export async function POST(request: NextRequest) {
       amount,
       notes,
       attachments = [],
+      userEmail,
+      userName,
+      roleId: bodyRoleId,
+      role: bodyRole,
     } = body;
 
-    if (!category || !title || !date) {
+    if ((!category && !categoryId) || !title || !date) {
       return NextResponse.json(
-        { error: "Category, title, and date are required fields." },
+        {
+          success: false,
+          error: "Validation Error",
+          message: "Category, title, and date are required fields.",
+        },
         { status: 400 }
       );
     }
@@ -149,19 +98,58 @@ export async function POST(request: NextRequest) {
     const parsedDate = new Date(date);
     if (isNaN(parsedDate.getTime())) {
       return NextResponse.json(
-        { error: "Please provide a valid expense date." },
+        {
+          success: false,
+          error: "Validation Error",
+          message: "Please provide a valid expense date.",
+        },
         { status: 400 }
       );
     }
 
-    let verifiedAmount = Number(amount) || 0;
+    const { categoryRecord, prismaCategory } = await resolveCategoryInput({
+      categoryId,
+      category,
+    });
 
-    if (category === "MILEAGE") {
+    if (categoryId && !categoryRecord) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Invalid Category",
+          message: "The specified expense category does not exist.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (categoryRecord && !categoryRecord.isActive) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Inactive Category",
+          message:
+            "This expense category is inactive and cannot be used for new claims.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const isMileageClaim = categoryRecord
+      ? categoryRecord.isMileage
+      : prismaCategory === "MILEAGE";
+
+    let verifiedAmount = Number(amount) || 0;
+    if (isMileageClaim) {
       const dist = Number(distanceKm) || 0;
       const rate = Number(ratePerKm) || DEFAULT_KM_RATE;
       if (dist <= 0) {
         return NextResponse.json(
-          { error: "Valid distance is required for mileage claims." },
+          {
+            success: false,
+            error: "Validation Error",
+            message: "Valid distance is required for mileage claims.",
+          },
           { status: 400 }
         );
       }
@@ -170,52 +158,81 @@ export async function POST(request: NextRequest) {
 
     if (verifiedAmount <= 0) {
       return NextResponse.json(
-        { error: "Claim amount must be greater than RM 0.00." },
+        {
+          success: false,
+          error: "Validation Error",
+          message: "Claim amount must be greater than RM 0.00.",
+        },
         { status: 400 }
       );
     }
 
-    // 1. Upsert the currently authenticated user in PostgreSQL
+    // Determine target user identity (session headers take precedence; body allowed for service callers)
+    const isServiceFallback =
+      session.email === "friday-integration@company.com.my" &&
+      typeof userEmail === "string" &&
+      userEmail.trim().length > 0;
+    const ownerEmail = (
+      isServiceFallback ? userEmail : session.email
+    )
+      .trim()
+      .toLowerCase();
+    const ownerName = (
+      isServiceFallback && typeof userName === "string" && userName.trim()
+        ? userName
+        : session.name
+    ).trim();
+    const ownerRoleId = isServiceFallback
+      ? parseRoleId(bodyRoleId, bodyRole)
+      : session.roleId;
+
+    if (!hasMinRole(ownerRoleId, 4)) {
+      return forbiddenResponse("Guest accounts cannot submit expense claims.");
+    }
+    const ownerLegacyRole = roleIdToLegacyRole(ownerRoleId);
+
+    // 1. Upsert user in PostgreSQL
     const user = await prisma.user.upsert({
-      where: { email: session.email.toLowerCase() },
+      where: { email: ownerEmail },
       update: {
-        name: session.name,
-        role: session.role as PrismaRole,
+        name: ownerName,
+        role: ownerLegacyRole as PrismaRole,
       },
       create: {
-        name: session.name,
-        email: session.email.toLowerCase(),
-        role: session.role as PrismaRole,
+        name: ownerName,
+        email: ownerEmail,
+        role: ownerLegacyRole as PrismaRole,
         bankName: session.bankName ?? null,
         bankAccountNumber: session.bankAccountNumber ?? null,
         bankAccountHolder: session.bankAccountHolder ?? null,
       },
     });
 
-    // 2. Create a dedicated ClaimReport for independent status tracking
+    // 2. Create ClaimReport
     const report = await prisma.claimReport.create({
       data: {
         userId: user.id,
-        title: title.trim(),
+        title: String(title).trim(),
         status: "SUBMITTED",
         totalAmount: verifiedAmount,
       },
     });
 
-    // 3. Persist ClaimItem under this user's report
+    // 3. Create ClaimItem
     const created = await prisma.claimItem.create({
       data: {
         claimReportId: report.id,
-        category: category as PrismaClaimCategory,
-        title: title.trim(),
+        category: prismaCategory,
+        categoryId: categoryRecord?.id ?? null,
+        title: String(title).trim(),
         date: parsedDate,
-        originName: originName ? originName.trim() : null,
-        destName: destName ? destName.trim() : null,
+        originName: originName ? String(originName).trim() : null,
+        destName: destName ? String(destName).trim() : null,
         distanceKm: distanceKm ? Number(distanceKm) : null,
         ratePerKm: ratePerKm ? Number(ratePerKm) : DEFAULT_KM_RATE,
         isRoundTrip: Boolean(isRoundTrip),
         amount: verifiedAmount,
-        notes: notes ? notes.trim() : null,
+        notes: notes ? String(notes).trim() : null,
         attachments: {
           create: (attachments || []).map((att: Attachment) => ({
             fileName: att.fileName,
@@ -227,71 +244,21 @@ export async function POST(request: NextRequest) {
       },
       include: {
         attachments: true,
+        categoryRef: true,
         claimReport: {
           include: { user: true },
         },
       },
     });
 
-    const formattedClaim: ClaimItem = {
-      id: created.id,
-      claimReportId: created.claimReportId,
-      category: created.category as ClaimCategory,
-      title: created.title,
-      date: created.date.toISOString().split("T")[0],
-      originName: created.originName,
-      destName: created.destName,
-      distanceKm: created.distanceKm,
-      ratePerKm: created.ratePerKm,
-      isRoundTrip: created.isRoundTrip,
-      amount: created.amount,
-      notes: created.notes,
-      status: (created.claimReport?.status as ClaimStatus) || "SUBMITTED",
-      rejectionReason: created.claimReport?.rejectionReason ?? null,
-      userName: created.claimReport?.user?.name || session.name,
-      userEmail: created.claimReport?.user?.email || session.email,
-      userBankName: created.claimReport?.user?.bankName ?? null,
-      userBankAccountNumber: created.claimReport?.user?.bankAccountNumber ?? null,
-      userBankAccountHolder: created.claimReport?.user?.bankAccountHolder ?? null,
-      attachments: created.attachments.map((a) => ({
-        id: a.id,
-        claimItemId: a.claimItemId,
-        fileName: a.fileName,
-        fileUrl: a.fileUrl,
-        fileType: a.fileType,
-        fileSize: a.fileSize,
-        createdAt: a.createdAt.toISOString(),
-      })),
-      createdAt: created.createdAt.toISOString(),
-      updatedAt: created.updatedAt.toISOString(),
-    };
-
-    const isReviewer =
-      session.role === "MANAGER" || session.role === "FINANCE";
-    const allItems = await prisma.claimItem.findMany({
-      where: isReviewer
-        ? undefined
-        : { claimReport: { user: { email: session.email } } },
-      include: { claimReport: true },
-    });
-    const mappedClaims: ClaimItem[] = allItems.map((item) => ({
-      id: item.id,
-      claimReportId: item.claimReportId,
-      category: item.category as ClaimCategory,
-      title: item.title,
-      date: item.date.toISOString().split("T")[0],
-      amount: item.amount,
-      distanceKm: item.distanceKm,
-      status: (item.claimReport?.status as ClaimStatus) || "SUBMITTED",
-      rejectionReason: item.claimReport?.rejectionReason ?? null,
-      createdAt: item.createdAt.toISOString(),
-      updatedAt: item.updatedAt.toISOString(),
-    }));
-    const kpis = computeKpis(mappedClaims);
+    const formattedClaim = formatClaimItem(created, session);
+    const allClaims = await fetchClaimsForSession(session);
+    const kpis = computeKpis(allClaims);
 
     return NextResponse.json(
       {
         success: true,
+        data: formattedClaim,
         claim: formattedClaim,
         kpis,
       },

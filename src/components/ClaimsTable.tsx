@@ -58,12 +58,18 @@ const STATUS_BADGE: Record<
     badgeClass: "bg-red-50 text-red-800 border-red-200",
     dotClass: "bg-red-500",
   },
+  PAID: {
+    label: "Paid",
+    badgeClass: "bg-blue-50 text-blue-800 border-blue-200",
+    dotClass: "bg-blue-500",
+  },
 };
 
 const STATUS_TABS: { id: string; label: string }[] = [
   { id: "ALL", label: "All Claims" },
   { id: "SUBMITTED", label: "Submitted" },
   { id: "APPROVED", label: "Approved" },
+  { id: "PAID", label: "Paid" },
   { id: "REJECTED", label: "Rejected" },
 ];
 
@@ -217,7 +223,11 @@ export function ClaimsTable({
   const renderClaimRow = (claim: ClaimItem, showEmployeeCol: boolean) => {
     const currentStatus = claim.status || "SUBMITTED";
     const statusInfo = STATUS_BADGE[currentStatus] || STATUS_BADGE.SUBMITTED;
-    const categoryLabel = CATEGORY_LABELS[claim.category] || claim.category;
+    const categoryLabel =
+      claim.categoryName || CATEGORY_LABELS[claim.category] || claim.category;
+    const canUpdateStatus = userRole === "FINANCE";
+    const canDeleteClaim =
+      userRole === "FINANCE" || currentStatus === "SUBMITTED";
 
     return (
       <tr key={claim.id} className="hover:bg-slate-50/80 transition-colors">
@@ -375,7 +385,7 @@ export function ClaimsTable({
 
         <td className="py-3 px-4 whitespace-nowrap text-right align-top">
           <div className="inline-flex items-center justify-end gap-1.5">
-            {isReviewer ? (
+            {canUpdateStatus ? (
               <select
                 aria-label="Update status"
                 value={currentStatus}
@@ -393,18 +403,21 @@ export function ClaimsTable({
               >
                 <option value="SUBMITTED">Submitted</option>
                 <option value="APPROVED">Approve</option>
+                <option value="PAID">Mark Paid</option>
                 <option value="REJECTED">Reject</option>
               </select>
             ) : null}
 
-            <button
-              type="button"
-              onClick={() => onDeleteClaim(claim.id)}
-              className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
-              title="Delete claim"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
+            {canDeleteClaim ? (
+              <button
+                type="button"
+                onClick={() => onDeleteClaim(claim.id)}
+                className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+                title="Delete claim"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            ) : null}
           </div>
         </td>
       </tr>

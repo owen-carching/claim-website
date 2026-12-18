@@ -1,6 +1,8 @@
 export type Role = "EMPLOYEE" | "MANAGER" | "FINANCE";
 
-export type ClaimStatus = "SUBMITTED" | "APPROVED" | "REJECTED";
+export type FridayRoleId = 1 | 2 | 3 | 4 | 5;
+
+export type ClaimStatus = "SUBMITTED" | "APPROVED" | "REJECTED" | "PAID";
 
 export type ClaimCategory =
   | "MILEAGE"
@@ -15,6 +17,7 @@ export interface User {
   name: string;
   email: string;
   role: Role;
+  roleId?: FridayRoleId;
   empCode?: string;
   department?: string;
   bankName?: string | null;
@@ -34,10 +37,24 @@ export interface Attachment {
   createdAt: string;
 }
 
+export interface ExpenseCategoryItem {
+  id: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  isMileage: boolean;
+  isActive: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ClaimItem {
   id: string;
   claimReportId: string;
   category: ClaimCategory;
+  categoryId?: string | null;
+  categoryName?: string;
   title: string;
   date: string;
   originName?: string | null;
@@ -48,8 +65,13 @@ export interface ClaimItem {
   amount: number;
   notes?: string | null;
   attachments?: Attachment[];
+  receiptUrl?: string | null;
   status?: ClaimStatus;
+  statusLabel?: string;
   rejectionReason?: string | null;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
+  userId?: string;
   userName?: string;
   userEmail?: string;
   userBankName?: string | null;
@@ -101,9 +123,13 @@ export interface DistanceCalculationResult {
 
 export interface KpiSummary {
   totalClaimAmount: number;
+  totalClaimed?: number;
   totalMileageKm: number;
+  totalMileage?: number;
   totalSubmissions: number;
   pendingCount: number;
   approvedCount: number;
+  paidCount?: number;
+  rejectedCount?: number;
 }
 

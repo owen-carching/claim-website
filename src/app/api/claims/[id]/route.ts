@@ -3,8 +3,19 @@ import { prisma } from "@/lib/db";
 import { getSessionFromRequest } from "@/lib/auth";
 import { handlePrismaError } from "@/lib/prisma-error";
 import { computeKpis } from "@/lib/kpis";
-import { ClaimCategory, ClaimItem, ClaimStatus } from "@/lib/types";
-import { ClaimStatus as PrismaClaimStatus } from "@prisma/client";
+import {
+  forbiddenResponse,
+  hasMinRole,
+  unauthorizedResponse,
+} from "@/lib/rbac";
+import {
+  fetchClaimsForSession,
+  formatClaimItem,
+  resolveCategoryInput,
+} from "@/lib/claims-service";
+import { Attachment } from "@/lib/types";
+
+const DEFAULT_KM_RATE = Number(process.env.NEXT_PUBLIC_DEFAULT_KM_RATE) || 0.6;
 
 export async function PATCH(
   request: NextRequest,
@@ -12,136 +23,234 @@ export async function PATCH(
 ) {
   const session = getSessionFromRequest(request);
   if (!session) {
-    return NextResponse.json(
-      { error: "Authentication required" },
-      { status: 401 }
-    );
+    return unauthorizedResponse();
+  }
+  if (!hasMinRole(session.roleId, 4)) {
+    return forbiddenResponse("Guest accounts cannot edit claims.");
   }
 
   try {
     const { id } = params;
     const body = await request.json();
-    const { status, rejectionReason } = body;
 
-    const validStatuses: ClaimStatus[] = [
-      "SUBMITTED",
-      "APPROVED",
-      "REJECTED",
-    ];
-
-    if (!status || !validStatuses.includes(status)) {
-      return NextResponse.json(
-        { error: "Invalid claim status provided" },
-        { status: 400 }
-      );
-    }
-
-    const trimmedReason =
-      typeof rejectionReason === "string" ? rejectionReason.trim() : "";
-
-    if (status === "REJECTED" && !trimmedReason) {
-      return NextResponse.json(
-        { error: "Please provide a reason for rejecting this claim." },
-        { status: 400 }
-      );
-    }
-
-    const isReviewer =
-      session.role === "MANAGER" || session.role === "FINANCE";
-
-    if (!isReviewer && (status === "APPROVED" || status === "REJECTED")) {
-      return NextResponse.json(
-        { error: "Only Manager or Finance accounts can approve or reject claims." },
-        { status: 403 }
-      );
-    }
-
-    const item = await prisma.claimItem.findUnique({
+    const existing = await prisma.claimItem.findUnique({
       where: { id },
       include: {
         claimReport: { include: { user: true } },
         attachments: true,
+        categoryRef: true,
       },
     });
 
-    if (!item) {
+    if (!existing) {
       return NextResponse.json(
-        { error: "Claim item not found in database" },
+        {
+          success: false,
+          error: "Not Found",
+          message: "Claim item not found in database.",
+        },
         { status: 404 }
       );
     }
 
-    if (
-      !isReviewer &&
-      item.claimReport?.user?.email.toLowerCase() !== session.email.toLowerCase()
-    ) {
+    const ownerEmail = (existing.claimReport?.user?.email || "").toLowerCase();
+    const isOwner = ownerEmail === session.email.toLowerCase();
+    const isManagerOrAbove = hasMinRole(session.roleId, 3);
+
+    if (!isOwner && !isManagerOrAbove) {
+      return forbiddenResponse("Not authorized to edit another employee's claim.");
+    }
+
+    if (existing.claimReport.status !== "SUBMITTED") {
       return NextResponse.json(
-        { error: "Not authorized to modify another employee's claim." },
-        { status: 403 }
+        {
+          success: false,
+          error: "Invalid State",
+          message: "Only claims in Submitted status can be edited.",
+        },
+        { status: 400 }
       );
     }
 
+    let nextCategory = existing.category;
+    let nextCategoryId = existing.categoryId;
+    let isMileageClaim = existing.categoryRef
+      ? existing.categoryRef.isMileage
+      : existing.category === "MILEAGE";
+
+    if (body.categoryId !== undefined || body.category !== undefined) {
+      const resolved = await resolveCategoryInput({
+        categoryId: body.categoryId,
+        category: body.category,
+      });
+      if (body.categoryId && !resolved.categoryRecord) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Invalid Category",
+            message: "The specified expense category does not exist.",
+          },
+          { status: 400 }
+        );
+      }
+      if (resolved.categoryRecord && !resolved.categoryRecord.isActive) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Inactive Category",
+            message: "Cannot switch to an inactive expense category.",
+          },
+          { status: 400 }
+        );
+      }
+      nextCategory = resolved.prismaCategory;
+      nextCategoryId = resolved.categoryRecord?.id ?? null;
+      isMileageClaim = resolved.categoryRecord
+        ? resolved.categoryRecord.isMileage
+        : resolved.prismaCategory === "MILEAGE";
+    }
+
+    const nextTitle =
+      typeof body.title === "string" && body.title.trim()
+        ? body.title.trim()
+        : existing.title;
+
+    let nextDate = existing.date;
+    if (body.date !== undefined) {
+      const parsed = new Date(body.date);
+      if (isNaN(parsed.getTime())) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Validation Error",
+            message: "Please provide a valid expense date.",
+          },
+          { status: 400 }
+        );
+      }
+      nextDate = parsed;
+    }
+
+    const nextDistanceKm =
+      body.distanceKm !== undefined
+        ? body.distanceKm === null
+          ? null
+          : Number(body.distanceKm)
+        : existing.distanceKm;
+    const nextRatePerKm =
+      body.ratePerKm !== undefined
+        ? Number(body.ratePerKm) || DEFAULT_KM_RATE
+        : existing.ratePerKm || DEFAULT_KM_RATE;
+
+    let nextAmount =
+      body.amount !== undefined ? Number(body.amount) : existing.amount;
+    if (isMileageClaim) {
+      const dist = Number(nextDistanceKm) || 0;
+      if (dist <= 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Validation Error",
+            message: "Valid distance is required for mileage claims.",
+          },
+          { status: 400 }
+        );
+      }
+      nextAmount = Math.round(dist * nextRatePerKm * 100) / 100;
+    }
+
+    if (!nextAmount || nextAmount <= 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Validation Error",
+          message: "Claim amount must be greater than RM 0.00.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const nextOriginName =
+      body.originName !== undefined
+        ? body.originName
+          ? String(body.originName).trim()
+          : null
+        : existing.originName;
+    const nextDestName =
+      body.destName !== undefined
+        ? body.destName
+          ? String(body.destName).trim()
+          : null
+        : existing.destName;
+    const nextIsRoundTrip =
+      body.isRoundTrip !== undefined
+        ? Boolean(body.isRoundTrip)
+        : existing.isRoundTrip;
+    const nextNotes =
+      body.notes !== undefined
+        ? body.notes
+          ? String(body.notes).trim()
+          : null
+        : existing.notes;
+
     await prisma.claimReport.update({
-      where: { id: item.claimReportId },
+      where: { id: existing.claimReportId },
       data: {
-        status: status as PrismaClaimStatus,
-        rejectionReason: status === "REJECTED" ? trimmedReason : null,
+        title: nextTitle,
+        totalAmount: nextAmount,
       },
     });
 
-    const updatedClaim: ClaimItem = {
-      id: item.id,
-      claimReportId: item.claimReportId,
-      category: item.category as ClaimCategory,
-      title: item.title,
-      date: item.date.toISOString().split("T")[0],
-      originName: item.originName,
-      destName: item.destName,
-      distanceKm: item.distanceKm,
-      ratePerKm: item.ratePerKm,
-      isRoundTrip: item.isRoundTrip,
-      amount: item.amount,
-      notes: item.notes,
-      status: status as ClaimStatus,
-      rejectionReason: status === "REJECTED" ? trimmedReason : null,
-      userName: item.claimReport?.user?.name,
-      userEmail: item.claimReport?.user?.email,
-      attachments: item.attachments.map((a) => ({
-        id: a.id,
-        claimItemId: a.claimItemId,
-        fileName: a.fileName,
-        fileUrl: a.fileUrl,
-        fileType: a.fileType,
-        fileSize: a.fileSize,
-        createdAt: a.createdAt.toISOString(),
-      })),
-      createdAt: item.createdAt.toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
+    if (Array.isArray(body.attachments)) {
+      await prisma.attachment.deleteMany({
+        where: { claimItemId: id },
+      });
+    }
 
-    const allItems = await prisma.claimItem.findMany({
-      where: isReviewer
-        ? undefined
-        : { claimReport: { user: { email: session.email } } },
-      include: { claimReport: true },
+    const updated = await prisma.claimItem.update({
+      where: { id },
+      data: {
+        category: nextCategory,
+        categoryId: nextCategoryId,
+        title: nextTitle,
+        date: nextDate,
+        originName: nextOriginName,
+        destName: nextDestName,
+        distanceKm: nextDistanceKm,
+        ratePerKm: nextRatePerKm,
+        isRoundTrip: nextIsRoundTrip,
+        amount: nextAmount,
+        notes: nextNotes,
+        ...(Array.isArray(body.attachments)
+          ? {
+              attachments: {
+                create: (body.attachments as Attachment[]).map((att) => ({
+                  fileName: att.fileName,
+                  fileUrl: att.fileUrl,
+                  fileType: att.fileType,
+                  fileSize: att.fileSize,
+                })),
+              },
+            }
+          : {}),
+      },
+      include: {
+        attachments: true,
+        categoryRef: true,
+        claimReport: {
+          include: { user: true },
+        },
+      },
     });
-    const mapped: ClaimItem[] = allItems.map((c) => ({
-      id: c.id,
-      claimReportId: c.claimReportId,
-      category: c.category as ClaimCategory,
-      title: c.title,
-      date: c.date.toISOString().split("T")[0],
-      amount: c.amount,
-      distanceKm: c.distanceKm,
-      status: (c.claimReport?.status as ClaimStatus) || "SUBMITTED",
-      createdAt: c.createdAt.toISOString(),
-      updatedAt: c.updatedAt.toISOString(),
-    }));
-    const kpis = computeKpis(mapped);
+
+    const formattedClaim = formatClaimItem(updated, session);
+    const allClaims = await fetchClaimsForSession(session);
+    const kpis = computeKpis(allClaims);
 
     return NextResponse.json({
       success: true,
-      claim: updatedClaim,
+      data: formattedClaim,
+      claim: formattedClaim,
       kpis,
     });
   } catch (error: unknown) {
@@ -155,16 +264,14 @@ export async function DELETE(
 ) {
   const session = getSessionFromRequest(request);
   if (!session) {
-    return NextResponse.json(
-      { error: "Authentication required" },
-      { status: 401 }
-    );
+    return unauthorizedResponse();
+  }
+  if (!hasMinRole(session.roleId, 4)) {
+    return forbiddenResponse("Guest accounts cannot delete claims.");
   }
 
   try {
     const { id } = params;
-    const isReviewer =
-      session.role === "MANAGER" || session.role === "FINANCE";
 
     const existing = await prisma.claimItem.findUnique({
       where: { id },
@@ -173,45 +280,39 @@ export async function DELETE(
 
     if (!existing) {
       return NextResponse.json(
-        { error: "Claim item not found" },
+        {
+          success: false,
+          error: "Not Found",
+          message: "Claim item not found.",
+        },
         { status: 404 }
       );
     }
 
-    if (
-      !isReviewer &&
-      existing.claimReport?.user?.email.toLowerCase() !==
-        session.email.toLowerCase()
-    ) {
-      return NextResponse.json(
-        { error: "Not authorized to delete another employee's claim." },
-        { status: 403 }
-      );
+    const isAdminOrFounder = hasMinRole(session.roleId, 2);
+    const isOwner =
+      existing.claimReport?.user?.email.toLowerCase() ===
+      session.email.toLowerCase();
+
+    if (!isAdminOrFounder) {
+      if (!isOwner) {
+        return forbiddenResponse(
+          "Not authorized to delete another employee's claim."
+        );
+      }
+      if (existing.claimReport.status !== "SUBMITTED") {
+        return forbiddenResponse(
+          "Employees can only delete claims that are still in Submitted status."
+        );
+      }
     }
 
-    await prisma.claimItem.delete({
-      where: { id },
+    await prisma.claimReport.delete({
+      where: { id: existing.claimReportId },
     });
 
-    const allItems = await prisma.claimItem.findMany({
-      where: isReviewer
-        ? undefined
-        : { claimReport: { user: { email: session.email } } },
-      include: { claimReport: true },
-    });
-    const mapped: ClaimItem[] = allItems.map((c) => ({
-      id: c.id,
-      claimReportId: c.claimReportId,
-      category: c.category as ClaimCategory,
-      title: c.title,
-      date: c.date.toISOString().split("T")[0],
-      amount: c.amount,
-      distanceKm: c.distanceKm,
-      status: (c.claimReport?.status as ClaimStatus) || "SUBMITTED",
-      createdAt: c.createdAt.toISOString(),
-      updatedAt: c.updatedAt.toISOString(),
-    }));
-    const kpis = computeKpis(mapped);
+    const allClaims = await fetchClaimsForSession(session);
+    const kpis = computeKpis(allClaims);
 
     return NextResponse.json({
       success: true,
