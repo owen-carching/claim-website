@@ -94,6 +94,10 @@ export async function PATCH(
         status: normalizedStatus as PrismaClaimStatus,
         rejectionReason:
           normalizedStatus === "REJECTED" ? trimmedReason : null,
+        resubmitted:
+          normalizedStatus === "SUBMITTED"
+            ? existing.claimReport.resubmitted
+            : false,
         reviewedBy,
         reviewedAt,
       },

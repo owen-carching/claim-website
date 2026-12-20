@@ -78,6 +78,8 @@ List claims with filtering (`roleId <= 4`). Contributors (`4`) see only their ow
         "status": "SUBMITTED",
         "statusLabel": "Submitted",
         "rejectionReason": null,
+        "previousRejectionReason": null,
+        "resubmitted": false,
         "reviewedBy": null,
         "reviewedAt": null,
         "userId": "clx...",
@@ -149,8 +151,9 @@ Creates a new claim (`roleId <= 4`) in `SUBMITTED` status tied to the authentica
 - **Response (`201`):** `{ "success": true, "data": ClaimItem, "kpis": KpiSummary }`
 
 ### `PATCH /api/claims/:id`
-Edits claim fields (`title`, `date`, `categoryId`, `originName`, `destName`, `distanceKm`, `ratePerKm`, `isRoundTrip`, `amount`, `notes`, `attachments`).
-- Allowed **only** while status is `SUBMITTED` and caller is the owner or Manager+ (`roleId <= 3`).
+Edits claim fields (`title`, `date`, `categoryId`, `originName`, `destName`, `distanceKm`, `ratePerKm`, `isRoundTrip`, `amount`, `notes`, `attachments`, `resubmit`).
+- Allowed while status is `SUBMITTED` or `REJECTED` (only by owner or Manager+ `roleId <= 3`). `APPROVED` and `PAID` claims are locked from detail edits.
+- When a `REJECTED` claim is edited (or `resubmit: true`), it automatically transitions back to `SUBMITTED`, moves `rejectionReason` into `previousRejectionReason`, clears `rejectionReason`, and sets `resubmitted: true`.
 - **Response (`200`):** `{ "success": true, "data": ClaimItem, "kpis": KpiSummary }`
 
 ### `DELETE /api/claims/:id`
@@ -170,6 +173,11 @@ Strictly for Administrator (`2`) and Founder (`1`) (`roleId <= 2`). Records `rev
   ```
   `status` accepts `"Submitted"`, `"Approved"`, `"Rejected"`, `"Paid"` (case-insensitive). `rejectionReason` is **required** when `status` is `"Rejected"`.
 - **Response (`200`):** `{ "success": true, "data": ClaimItem, "kpis": KpiSummary }`
+
+### `GET /api/claims/settings` & `PATCH /api/claims/settings`
+Global default mileage rate configuration (`defaultMileageRate`, default `0.65`).
+- `GET` (`roleId <= 4`): returns `{ "success": true, "data": { "defaultMileageRate": 0.65 } }`.
+- `PATCH` (strictly Founder `roleId === 1`): body `{ "defaultMileageRate": 0.65 }` (`> 0`), returns `{ "success": true, "data": { "defaultMileageRate": 0.65 } }`. Existing claims retain their own stored `ratePerKm`.
 
 ### `GET /api/claims/export`
 Strictly for Manager+ (`roleId <= 3`). Supports the same query filters as `GET /api/claims` and returns `text/csv` (`Content-Disposition: attachment`).

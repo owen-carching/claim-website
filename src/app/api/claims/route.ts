@@ -13,12 +13,11 @@ import {
 import {
   fetchClaimsForSession,
   formatClaimItem,
+  getDefaultMileageRate,
   resolveCategoryInput,
 } from "@/lib/claims-service";
 import { Attachment } from "@/lib/types";
 import { Role as PrismaRole } from "@prisma/client";
-
-const DEFAULT_KM_RATE = Number(process.env.NEXT_PUBLIC_DEFAULT_KM_RATE) || 0.6;
 
 export async function GET(request: NextRequest) {
   const session = getSessionFromRequest(request);
@@ -139,10 +138,12 @@ export async function POST(request: NextRequest) {
       ? categoryRecord.isMileage
       : prismaCategory === "MILEAGE";
 
+    const effectiveRate =
+      Number(ratePerKm) > 0 ? Number(ratePerKm) : await getDefaultMileageRate();
+
     let verifiedAmount = Number(amount) || 0;
     if (isMileageClaim) {
       const dist = Number(distanceKm) || 0;
-      const rate = Number(ratePerKm) || DEFAULT_KM_RATE;
       if (dist <= 0) {
         return NextResponse.json(
           {
@@ -153,7 +154,7 @@ export async function POST(request: NextRequest) {
           { status: 400 }
         );
       }
-      verifiedAmount = Math.round(dist * rate * 100) / 100;
+      verifiedAmount = Math.round(dist * effectiveRate * 100) / 100;
     }
 
     if (verifiedAmount <= 0) {
@@ -229,7 +230,7 @@ export async function POST(request: NextRequest) {
         originName: originName ? String(originName).trim() : null,
         destName: destName ? String(destName).trim() : null,
         distanceKm: distanceKm ? Number(distanceKm) : null,
-        ratePerKm: ratePerKm ? Number(ratePerKm) : DEFAULT_KM_RATE,
+        ratePerKm: effectiveRate,
         isRoundTrip: Boolean(isRoundTrip),
         amount: verifiedAmount,
         notes: notes ? String(notes).trim() : null,

@@ -11,11 +11,10 @@ import {
 import {
   fetchClaimsForSession,
   formatClaimItem,
+  getDefaultMileageRate,
   resolveCategoryInput,
 } from "@/lib/claims-service";
 import { Attachment } from "@/lib/types";
-
-const DEFAULT_KM_RATE = Number(process.env.NEXT_PUBLIC_DEFAULT_KM_RATE) || 0.6;
 
 export async function PATCH(
   request: NextRequest,
@@ -61,12 +60,14 @@ export async function PATCH(
       return forbiddenResponse("Not authorized to edit another employee's claim.");
     }
 
-    if (existing.claimReport.status !== "SUBMITTED") {
+    const currentStatus = existing.claimReport.status;
+    if (currentStatus !== "SUBMITTED" && currentStatus !== "REJECTED") {
       return NextResponse.json(
         {
           success: false,
           error: "Invalid State",
-          message: "Only claims in Submitted status can be edited.",
+          message:
+            "Only claims in Submitted or Rejected status can be edited.",
         },
         { status: 400 }
       );
@@ -138,9 +139,9 @@ export async function PATCH(
           : Number(body.distanceKm)
         : existing.distanceKm;
     const nextRatePerKm =
-      body.ratePerKm !== undefined
-        ? Number(body.ratePerKm) || DEFAULT_KM_RATE
-        : existing.ratePerKm || DEFAULT_KM_RATE;
+      body.ratePerKm !== undefined && Number(body.ratePerKm) > 0
+        ? Number(body.ratePerKm)
+        : existing.ratePerKm || (await getDefaultMileageRate());
 
     let nextAmount =
       body.amount !== undefined ? Number(body.amount) : existing.amount;
@@ -193,11 +194,27 @@ export async function PATCH(
           : null
         : existing.notes;
 
+    const shouldResubmit =
+      currentStatus === "REJECTED" || body.resubmit === true;
+
     await prisma.claimReport.update({
       where: { id: existing.claimReportId },
       data: {
         title: nextTitle,
         totalAmount: nextAmount,
+        ...(shouldResubmit
+          ? {
+              status: "SUBMITTED",
+              previousRejectionReason:
+                existing.claimReport.rejectionReason ??
+                existing.claimReport.previousRejectionReason ??
+                null,
+              rejectionReason: null,
+              resubmitted: true,
+              reviewedBy: null,
+              reviewedAt: null,
+            }
+          : {}),
       },
     });
 

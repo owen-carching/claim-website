@@ -74,6 +74,26 @@ const PRISMA_CATEGORIES = new Set<string>([
 
 let categoriesSeeded = false;
 
+export const DEFAULT_MILEAGE_RATE_FALLBACK = 0.65;
+
+export async function getDefaultMileageRate(): Promise<number> {
+  const existing = await prisma.claimsSettings.findUnique({
+    where: { id: "default" },
+  });
+  if (existing && existing.defaultMileageRate > 0) {
+    return existing.defaultMileageRate;
+  }
+  const created = await prisma.claimsSettings.upsert({
+    where: { id: "default" },
+    update: {},
+    create: {
+      id: "default",
+      defaultMileageRate: DEFAULT_MILEAGE_RATE_FALLBACK,
+    },
+  });
+  return created.defaultMileageRate;
+}
+
 export async function ensureDefaultCategories(): Promise<void> {
   if (categoriesSeeded) return;
   const count = await prisma.expenseCategory.count();
@@ -276,6 +296,9 @@ export function formatClaimItem(
     status,
     statusLabel: formatStatusLabel(status),
     rejectionReason: item.claimReport?.rejectionReason ?? null,
+    previousRejectionReason:
+      item.claimReport?.previousRejectionReason ?? null,
+    resubmitted: Boolean(item.claimReport?.resubmitted),
     reviewedBy: item.claimReport?.reviewedBy ?? null,
     reviewedAt: item.claimReport?.reviewedAt
       ? item.claimReport.reviewedAt.toISOString()

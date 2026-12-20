@@ -69,6 +69,8 @@ export interface ClaimItem {
   status?: ClaimStatus;
   statusLabel?: string;
   rejectionReason?: string | null;
+  previousRejectionReason?: string | null;
+  resubmitted?: boolean;
   reviewedBy?: string | null;
   reviewedAt?: string | null;
   userId?: string;
